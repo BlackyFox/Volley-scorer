@@ -189,6 +189,17 @@ h2.vt{margin:0;padding:14px 14px 10px;font-size:20px}
 .hint.warn{color:var(--warn)}
 .minibtn b{font-weight:800;color:var(--dim)}
 .minibtn b.over{color:var(--warn)}
+.setrow{display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid var(--line)}
+.setrow:last-of-type{border-bottom:0}
+.setrow .lb{flex:1;font-weight:700;font-size:14px}
+.setrow .lb small{font-weight:700;color:var(--warn);font-size:9px;letter-spacing:.07em}
+.setrow b{font-weight:800;font-size:15px;min-width:50px;text-align:right;color:var(--fg);font-variant-numeric:tabular-nums}
+.setrow b.w{color:var(--us)} .setrow b.l{color:var(--them)}
+.setrow .du{min-width:52px;text-align:right;color:var(--dim);font-size:12px}
+.setrow .sr{min-width:42px;text-align:right;font-size:13px;color:var(--dim2)}
+.setrow .sr em{color:var(--us);font-style:normal;font-weight:800}
+.setrow .sr u{color:var(--them);text-decoration:none;font-weight:800}
+.setsep span{color:var(--dim2);font-weight:500}
 .plrow .onfield{width:26px;flex:none;text-align:center;font-size:10px;font-weight:800;color:var(--us);letter-spacing:.04em}
 .plrow .onfield.bench{color:var(--dim2)}
 .plrow select.role{width:68px;flex:none;padding:10px 4px;font-size:13px;font-weight:800;text-align:center;text-align-last:center;color:var(--dim2)}
@@ -714,7 +725,7 @@ function derive(){
   var hlSeen = 0;
   var startOrder = startingOrder();
   var libRules = currentLibRules(null);
-  var cur = { no:1, us:0, them:0, order:startOrder.slice(), serve:S.cfg.firstServe, done:false, winner:null, points:0, toUsed:{us:0,them:0}, subUsed:0, justSwitched:false };
+  var cur = { no:1, us:0, them:0, order:startOrder.slice(), serve:S.cfg.firstServe, done:false, winner:null, points:0, toUsed:{us:0,them:0}, subUsed:0, t0:null, tLast:null, justSwitched:false };
   st.order = startOrder.slice();
   st.serve = S.cfg.firstServe;
   libSync(st, libRules);
@@ -723,7 +734,7 @@ function derive(){
     cur.done = true;
     cur.winner = cur.us > cur.them ? 'us' : 'them';
     if(cur.winner==='us') st.setsUs++; else st.setsThem++;
-    st.sets.push({no:cur.no,us:cur.us,them:cur.them,winner:cur.winner});
+    st.sets.push({no:cur.no,us:cur.us,them:cur.them,winner:cur.winner,t0:cur.t0,t1:cur.tLast});
     st.lastSetWinner = cur.winner;
   }
   function needed(){ return Math.ceil(S.cfg.setsMax/2); }
@@ -735,7 +746,7 @@ function derive(){
       if(!cur.done && (cur.us||cur.them)) closeSet();
       var sOrd = (Array.isArray(e.order) && e.order.length===6) ? e.order : startOrder;
       libRules = currentLibRules(e);
-      cur = { no:(st.sets.length+1), us:0, them:0, order:sOrd.slice(), serve:cleanTeam(e.serve), done:false, winner:null, points:0, toUsed:{us:0,them:0}, subUsed:0, justSwitched:false };
+      cur = { no:(st.sets.length+1), us:0, them:0, order:sOrd.slice(), serve:cleanTeam(e.serve), done:false, winner:null, points:0, toUsed:{us:0,them:0}, subUsed:0, t0:e.t, tLast:e.t, justSwitched:false };
       st.toOpen = null;
       st.order = cur.order.slice(); st.rot = 0; st.serve = cur.serve; st.liberoFor = null;
       libSync(st, libRules);
@@ -826,6 +837,7 @@ function derive(){
       st.serve='them';
     }
     cur.points++;
+    cur.tLast = e.t;
     var now8 = (cur.no>=S.cfg.tieAt) && (cur.us>=8 || cur.them>=8);
     cur.justSwitched = (!had8 && now8);
     var libChange = libSync(st, libRules);
@@ -1510,6 +1522,46 @@ function viewConfig(d){
 /* Bilan par rotation : ce que la rotation rapporte et ce qu'elle coute,
    en separant les deux phases de jeu (on sert = break, on recoit = side-out).
    C'est la lecture tactique la plus directe des donnees deja enregistrees. */
+/* Duree lisible : arrondie a la minute, personne ne lit les secondes
+   d'un set de 34 minutes. */
+function fmtDur(ms){
+  if(ms==null || !isFinite(ms)) return null;
+  var m = Math.round(Math.max(0, ms)/60000);
+  if(m<1) return '<1 min';
+  if(m<60) return m+' min';
+  return Math.floor(m/60)+' h '+(m%60<10?'0':'')+(m%60);
+}
+/* Recap par set : duree et plus longue serie de points consecutifs.
+   Tout se deduit de d.rows, donc zero appui de plus pendant le match. */
+function setRecap(d){
+  var out = [], by = {};
+  function slot(no){
+    if(!by[no]){ by[no] = {no:no, us:0, them:0, winner:null, done:false,
+                           t0:null, t1:null, runUs:0, runThem:0, _side:null, _len:0}; out.push(by[no]); }
+    return by[no];
+  }
+  d.rows.forEach(function(r){
+    var o = slot(r.setNo);
+    if(r.k==='set'){ if(o.t0==null) o.t0 = r.t; return; }
+    if(r.k!=='pt') return;
+    if(o.t0==null) o.t0 = r.t;
+    o.t1 = r.t;
+    if(r.team===o._side){ o._len++; } else { o._side = r.team; o._len = 1; }
+    if(r.team==='us'){ if(o._len>o.runUs) o.runUs = o._len; }
+    else            { if(o._len>o.runThem) o.runThem = o._len; }
+  });
+  d.sets.forEach(function(sx){
+    var o = slot(sx.no);
+    o.us=sx.us; o.them=sx.them; o.winner=sx.winner; o.done=true;
+    if(sx.t0!=null) o.t0=sx.t0;
+    if(sx.t1!=null) o.t1=sx.t1;
+  });
+  var c = by[d.setNo];
+  if(c && !c.done){ c.us=d.us; c.them=d.them; }
+  out.forEach(function(o){ o.dur = (o.t0!=null && o.t1!=null && o.t1>o.t0) ? (o.t1-o.t0) : null; });
+  out.sort(function(a,b){ return a.no-b.no; });
+  return out;
+}
 function rotationStats(d, setFilter){
   var rot = [];
   for(var i=0;i<6;i++) rot.push({ i:i, won:0, lost:0, srvWon:0, srvLost:0, recWon:0, recLost:0, p1:{} });
@@ -1552,6 +1604,21 @@ function viewTimeline(d){
       byPlayer[r.pid].tot++;
     }
   });
+  var rec = setRecap(d);
+  if(rec.length){
+    h += '<div class="card"><h4>Deroule des sets</h4>';
+    rec.forEach(function(o){
+      var cls = o.winner==='us' ? 'w' : (o.winner==='them' ? 'l' : '');
+      h += '<div class="setrow">';
+      h +=   '<span class="lb">Set '+o.no+(o.done?'':' <small>EN COURS</small>')+'</span>';
+      h +=   '<b class="'+cls+'">'+o.us+'\u2013'+o.them+'</b>';
+      h +=   '<span class="du">'+(fmtDur(o.dur)||'\u2013')+'</span>';
+      h +=   '<span class="sr"><em>'+o.runUs+'</em>\u00b7<u>'+o.runThem+'</u></span>';
+      h += '</div>';
+    });
+    h += '<p class="hint" style="margin:10px 0 0">Duree du premier au dernier point. A droite, la plus longue suite de points consecutifs : <em style="color:var(--us);font-style:normal;font-weight:700">la votre</em> puis <u style="color:var(--them);text-decoration:none;font-weight:700">la leur</u>.</p>';
+    h += '</div>';
+  }
   var ids = Object.keys(byPlayer).sort(function(a,b){ return byPlayer[b].tot-byPlayer[a].tot; });
   if(ids.length){
     h += '<div class="card"><h4>Points marques par joueur</h4>';
@@ -1603,9 +1670,14 @@ function viewTimeline(d){
   }
 
   h += '<div class="tl">';
+  var recBy = {}; rec.forEach(function(o){ recBy[o.no]=o; });
   var lastSet = null;
   d.rows.forEach(function(r){
-    if(r.setNo!==lastSet){ h += '<div class="setsep">Set '+r.setNo+'</div>'; lastSet=r.setNo; }
+    if(r.setNo!==lastSet){
+      var ro = recBy[r.setNo], du = ro ? fmtDur(ro.dur) : null;
+      h += '<div class="setsep">Set '+r.setNo+(du?' <span>\u00b7 '+du+'</span>':'')+'</div>';
+      lastSet=r.setNo;
+    }
     if(r.k==='set'){ return; }
     if(r.k==='hl'){
       h += '<div class="ev" style="border-left-color:var(--serve)"><span class="tc mono">'+tcShort(secOf(r.t))+'</span>';

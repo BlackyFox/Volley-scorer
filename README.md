@@ -43,7 +43,9 @@
 
 **Après le match**
 
-- Chronologie complète, point par point.
+- Déroulé des sets : score, durée du premier au dernier point, et plus longue
+  suite de points consécutifs de chaque côté.
+- Chronologie complète, point par point, chaque set annoncé avec sa durée.
 - Bilan par rotation : points gagnés et perdus pour chacune des six rotations,
   au service comme en réception.
 - Historique de tous les matchs sur le téléphone, réimportables.
@@ -174,11 +176,6 @@ déclenchent la bascule automatique du libéro.
       seul en jeu. Aujourd'hui `normalizeCfg()` ne retient que le premier rôle
       `L` et retire silencieusement celui du second, et `liberoId()` n'en
       connaît qu'un : la bascule automatique ne couvrirait que lui.
-- [ ] **Séries de points.** « 6 d'affilée » se déduit des événements déjà
-      enregistrés, sans un appui de plus pendant le match.
-- [ ] **Durée des sets**, à partir des horodatages déjà présents.
-- [ ] **Export global** de tous les matchs depuis l'historique, pour une
-      sauvegarde en un fichier.
 
 ---
 

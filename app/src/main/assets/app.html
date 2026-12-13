@@ -518,8 +518,8 @@ function normalizeCfg(){
     if(rl==='L'){ if(libSeen) rl=''; else libSeen=true; }
     cleanPl.push({
       id: id,
-      num: String(p.num==null ? '' : p.num).slice(0,8),
-      name: String(p.name==null ? '' : p.name).slice(0,60),
+      num: String(p.num==null ? '' : p.num).trim().slice(0,8),
+      name: String(p.name==null ? '' : p.name).trim().slice(0,60),
       role: rl
     });
   }
@@ -2161,8 +2161,8 @@ document.addEventListener('input', function(ev){
   if(a==='label'){ S.meta.label=String(el.value||'').slice(0,100); save(); }
   if(a==='pnum'||a==='pname'){
     var p=pl(Number(el.dataset.id));
-    if(a==='pnum') p.num=String(el.value||'').slice(0,8);
-    else p.name=String(el.value||'').slice(0,60);
+    if(a==='pnum') p.num=String(el.value||'').trim().slice(0,8);
+    else p.name=String(el.value||'').trim().slice(0,60);
     save();
     if(a==='pnum') paintDupNums();
   }

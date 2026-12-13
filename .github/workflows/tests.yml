@@ -11,7 +11,15 @@ jobs:
     name: Regles de jeu et invariants
     runs-on: ubuntu-latest
     steps:
+      # Ce depot utilise le format d'objet SHA-256 (identifiants de 64 caracteres).
+      # actions/checkout initialise un depot SHA-1 par defaut, puis echoue en
+      # tentant de recuperer un identifiant de 64 caracteres :
+      #   fatal: couldn't find remote ref <64-hex>
+      # GIT_DEFAULT_HASH force le bon format a l'initialisation.
+      # Ticket amont : https://github.com/actions/checkout/issues/1843
       - uses: actions/checkout@v4
+        env:
+          GIT_DEFAULT_HASH: sha256
 
       - uses: actions/setup-node@v4
         with:

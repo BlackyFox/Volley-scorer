@@ -39,9 +39,9 @@ class Bridge(private val activity: MainActivity, private val store: Storage) {
     @JavascriptInterface
     fun isNative(): Boolean = true
 
-    @JavascriptInterface
     /* Le versionName seul ne distingue pas deux builds : il reste fige entre
        deux publications. Le versionCode, lui, est unique par build. */
+    @JavascriptInterface
     fun appVersion(): String = BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")"
 
     // ---------------- matchs ----------------
@@ -178,14 +178,6 @@ class Bridge(private val activity: MainActivity, private val store: Storage) {
         activity.runOnUiThread { activity.setCanGoBack(canGoBack) }
     }
 
-    @JavascriptInterface
-    fun toast(msg: String) {
-        val safeMsg = msg.take(300)
-        activity.runOnUiThread {
-            Toast.makeText(activity, safeMsg, Toast.LENGTH_SHORT).show()
-        }
-    }
-
     /** Empeche l'ecran de s'eteindre pendant un match. */
     @JavascriptInterface
     fun keepAwake(on: Boolean) {
@@ -197,10 +189,14 @@ class Bridge(private val activity: MainActivity, private val store: Storage) {
         activity.runOnUiThread { activity.doVibrate(ms.toLong()) }
     }
 
-    /** Quitte l'application (bouton retour depuis l'ecran d'accueil de l'app). */
-    @JavascriptInterface
-    fun exitApp() {
-        activity.runOnUiThread { activity.finish() }
+    /* Message court a l'ecran. Usage strictement interne : volontairement sans
+       @JavascriptInterface, donc invisible depuis la WebView. Le JS a son propre
+       toast(), en DOM, et n'a jamais appele celui-ci. */
+    private fun toast(msg: String) {
+        val safeMsg = msg.take(300)
+        activity.runOnUiThread {
+            Toast.makeText(activity, safeMsg, Toast.LENGTH_SHORT).show()
+        }
     }
 
     companion object {

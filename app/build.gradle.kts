@@ -1,8 +1,8 @@
 import java.util.Properties
 
 plugins {
+    // Kotlin est integre a AGP 9 : pas de plugin kotlin-android ici.
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
 }
 
 val localProps = Properties().apply {
@@ -91,16 +91,20 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     buildFeatures {
         buildConfig = true
     }
 
     packaging {
         resources.excludes += setOf("META-INF/*.version", "kotlin/**")
+    }
+}
+
+// Remplace l'ancien android { kotlinOptions { ... } }, qui venait du plugin
+// Kotlin et n'existe plus sous le Kotlin integre d'AGP 9.
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
 }
 

@@ -1,0 +1,22 @@
+name: Tests du moteur
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  moteur:
+    name: Regles de jeu et invariants
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # Aucune dependance a installer : les tests n'utilisent que Node.
+      - name: Lancer les tests
+        run: node tests/run.js

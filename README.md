@@ -166,6 +166,22 @@ déclenchent la bascule automatique du libéro.
 
 ---
 
+## À venir
+
+- [ ] **Second libéro.** La règle en autorise deux sur la feuille de match, un
+      seul en jeu. Aujourd'hui `normalizeCfg()` ne retient que le premier rôle
+      `L` et retire silencieusement celui du second, et `liberoId()` n'en
+      connaît qu'un : la bascule automatique ne couvrirait que lui.
+- [ ] **Séries de points.** « 6 d'affilée » se déduit des événements déjà
+      enregistrés, sans un appui de plus pendant le match.
+- [ ] **Durée des sets**, à partir des horodatages déjà présents.
+- [ ] **Compteur de remplacements**, six par équipe et par set — affiché, pas
+      bloquant.
+- [ ] **Export global** de tous les matchs depuis l'historique, pour une
+      sauvegarde en un fichier.
+
+---
+
 ## Vie privée
 
 - Aucune permission réseau n'est déclarée : l'application ne *peut pas* émettre

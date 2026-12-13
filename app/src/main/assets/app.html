@@ -469,7 +469,7 @@ function adopt(m){
   var cr = Number(m.meta && m.meta.createdAt);
   S.meta = {
     createdAt: (isFinite(cr) && cr>0) ? cr : Date.now(),
-    label: String((m.meta && m.meta.label) || '').slice(0,100)
+    label: String((m.meta && m.meta.label) || '').trim().slice(0,100)
   };
   S.cfg = Object.assign(defaultCfg(), m.cfg);
   S.nextId = Number(m.nextId) || 1;
@@ -493,8 +493,8 @@ function defaultCfg(){
            toPerSet:2, toSec:30, setsMax:5, tieAt:5 };
 }
 function normalizeCfg(){
-  S.cfg.team = String(S.cfg.team==null ? 'Mon equipe' : S.cfg.team).slice(0,80);
-  S.cfg.opp  = String(S.cfg.opp==null  ? 'Adverse'    : S.cfg.opp).slice(0,80);
+  S.cfg.team = String(S.cfg.team==null ? 'Mon equipe' : S.cfg.team).trim().slice(0,80);
+  S.cfg.opp  = String(S.cfg.opp==null  ? 'Adverse'    : S.cfg.opp).trim().slice(0,80);
   S.cfg.firstServe = cleanTeam(S.cfg.firstServe);
   if(S.cfg.ourSide!=='left' && S.cfg.ourSide!=='right') S.cfg.ourSide='left';
   S.cfg.liberoAuto = (S.cfg.liberoAuto !== false);
@@ -2157,8 +2157,8 @@ document.addEventListener('change', function(ev){
 document.addEventListener('input', function(ev){
   var el = ev.target.closest('[data-a]'); if(!el) return;
   var a = el.dataset.a;
-  if(a==='cfg' && (el.dataset.k==='team' || el.dataset.k==='opp')){ S.cfg[el.dataset.k]=String(el.value||'').slice(0,80); save(); }
-  if(a==='label'){ S.meta.label=String(el.value||'').slice(0,100); save(); }
+  if(a==='cfg' && (el.dataset.k==='team' || el.dataset.k==='opp')){ S.cfg[el.dataset.k]=String(el.value||'').trim().slice(0,80); save(); }
+  if(a==='label'){ S.meta.label=String(el.value||'').trim().slice(0,100); save(); }
   if(a==='pnum'||a==='pname'){
     var p=pl(Number(el.dataset.id));
     if(a==='pnum') p.num=String(el.value||'').trim().slice(0,8);
@@ -2210,7 +2210,7 @@ function importJsonText(raw){
       var m = (d.match && typeof d.match==='object') ? d.match : {};
       if(typeof m.team==='string') nextCfg.team = m.team;
       if(typeof m.opponent==='string') nextCfg.opp = m.opponent;
-      if(typeof m.label==='string') nextMeta.label = m.label.slice(0,100);
+      if(typeof m.label==='string') nextMeta.label = m.label.trim().slice(0,100);
       var expMs = Date.parse(d.exported || '');
       var crMs = Number(m.createdAt);
       if(isFinite(crMs) && crMs>0) nextMeta.createdAt = crMs;
@@ -2254,7 +2254,7 @@ function importJsonText(raw){
       if(d.meta && typeof d.meta==='object'){
         var ncr = Number(d.meta.createdAt || d.createdAt);
         if(isFinite(ncr) && ncr>0) nextMeta.createdAt = ncr;
-        if(typeof d.meta.label==='string') nextMeta.label = d.meta.label.slice(0,100);
+        if(typeof d.meta.label==='string') nextMeta.label = d.meta.label.trim().slice(0,100);
       } else if(isFinite(Number(d.createdAt)) && Number(d.createdAt)>0){
         nextMeta.createdAt = Number(d.createdAt);
       }

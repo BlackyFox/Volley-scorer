@@ -1234,11 +1234,19 @@ function sheetSub(d){
   var onField = d.positions;
   // le central couvert par le libero n'est pas "sur le banc" : il revient tout seul.
   // On le propose quand meme a la sortie, pour pouvoir le remplacer pour de bon.
-  var bench = S.cfg.players.filter(function(p){ return onField.indexOf(p.id)<0 && p.id!==d.liberoFor; });
+  // Le libero n'est jamais un remplacant ordinaire : sa bascule avec le central
+  // est automatique. L'inscrire comme joueur de champ le ferait tourner en zone
+  // avant puis jusqu'au service, et il cesserait d'etre couvert par liberoFor,
+  // ce qui fausserait aussi le bilan par rotation.
+  var libId = liberoId();
+  var bench = S.cfg.players.filter(function(p){ return onField.indexOf(p.id)<0 && p.id!==d.liberoFor && p.id!==libId; });
+  var libOnly = (!bench.length && libId!=null && onField.indexOf(libId)<0 && libId!==d.liberoFor);
   var autoLibId = (d.liberoFor!=null && d.libRules && d.libRules.auto) ? d.libRules.lib : null;
   var h = '<div class="scrim" data-a="close"><div class="sheet" data-stop="1">';
   h += '<h3>Remplacement</h3>';
-  if(!bench.length){ h += '<p class="hint">Aucun joueur sur le banc. Ajoute des joueurs dans la config.</p>'; }
+  if(!bench.length){ h += '<p class="hint">' + (libOnly
+      ? 'Seul le libero est encore disponible, et il ne peut pas entrer comme joueur de champ : sa bascule avec le central est geree toute seule. Ajoute un remplacant dans la config.'
+      : 'Aucun joueur sur le banc. Ajoute des joueurs dans la config.') + '</p>'; }
   else if(S.subOut==null){
     h += '<p class="hint">1/2 — qui sort ?</p>';
     onField.forEach(function(id,i){

@@ -187,6 +187,8 @@ h2.vt{margin:0;padding:14px 14px 10px;font-size:20px}
 .plrow .n{width:54px;flex:none;padding:10px 6px;text-align:center}
 .plrow .n.dup{border-color:var(--warn);color:var(--warn)}
 .hint.warn{color:var(--warn)}
+.minibtn b{font-weight:800;color:var(--dim)}
+.minibtn b.over{color:var(--warn)}
 .plrow .onfield{width:26px;flex:none;text-align:center;font-size:10px;font-weight:800;color:var(--us);letter-spacing:.04em}
 .plrow .onfield.bench{color:var(--dim2)}
 .plrow select.role{width:68px;flex:none;padding:10px 4px;font-size:13px;font-weight:800;text-align:center;text-align-last:center;color:var(--dim2)}
@@ -490,7 +492,7 @@ function adopt(m){
 function defaultCfg(){
   return { team:'Mon equipe', opp:'Adverse', players:[], firstServe:'us',
            startServerId:null, liberoAuto:true, ourSide:'left',
-           toPerSet:2, toSec:30, setsMax:5, tieAt:5 };
+           toPerSet:2, toSec:30, subPerSet:6, setsMax:5, tieAt:5 };
 }
 function normalizeCfg(){
   S.cfg.team = String(S.cfg.team==null ? 'Mon equipe' : S.cfg.team).trim().slice(0,80);
@@ -502,6 +504,8 @@ function normalizeCfg(){
   S.cfg.toPerSet = (isFinite(tps) && tps>=0) ? Math.min(5, Math.floor(tps)) : 2;
   var ts = Number(S.cfg.toSec);
   S.cfg.toSec = (isFinite(ts) && ts>=5) ? Math.min(600, Math.floor(ts)) : 30;
+  var sps = Number(S.cfg.subPerSet);
+  S.cfg.subPerSet = (isFinite(sps) && sps>=0) ? Math.min(12, Math.floor(sps)) : 6;
   S.cfg.setsMax = (Number(S.cfg.setsMax)===3) ? 3 : 5;
   S.cfg.tieAt = S.cfg.setsMax;
 
@@ -702,13 +706,15 @@ function derive(){
     lastSetWinner: null,
     liberoFor: null,    // central actuellement remplace par le libero
     toOpen: null,       // temps mort en cours {team, t}
-    toUsed: {us:0, them:0}
+    toUsed: {us:0, them:0},
+    subUsed: 0,         // remplacements de NOTRE equipe dans le set courant
+    subLeft: 0
   };
 
   var hlSeen = 0;
   var startOrder = startingOrder();
   var libRules = currentLibRules(null);
-  var cur = { no:1, us:0, them:0, order:startOrder.slice(), serve:S.cfg.firstServe, done:false, winner:null, points:0, toUsed:{us:0,them:0}, justSwitched:false };
+  var cur = { no:1, us:0, them:0, order:startOrder.slice(), serve:S.cfg.firstServe, done:false, winner:null, points:0, toUsed:{us:0,them:0}, subUsed:0, justSwitched:false };
   st.order = startOrder.slice();
   st.serve = S.cfg.firstServe;
   libSync(st, libRules);
@@ -729,7 +735,7 @@ function derive(){
       if(!cur.done && (cur.us||cur.them)) closeSet();
       var sOrd = (Array.isArray(e.order) && e.order.length===6) ? e.order : startOrder;
       libRules = currentLibRules(e);
-      cur = { no:(st.sets.length+1), us:0, them:0, order:sOrd.slice(), serve:cleanTeam(e.serve), done:false, winner:null, points:0, toUsed:{us:0,them:0}, justSwitched:false };
+      cur = { no:(st.sets.length+1), us:0, them:0, order:sOrd.slice(), serve:cleanTeam(e.serve), done:false, winner:null, points:0, toUsed:{us:0,them:0}, subUsed:0, justSwitched:false };
       st.toOpen = null;
       st.order = cur.order.slice(); st.rot = 0; st.serve = cur.serve; st.liberoFor = null;
       libSync(st, libRules);
@@ -784,7 +790,8 @@ function derive(){
       var ci = cur.order.indexOf(e.out);
       if(ci>=0) cur.order[ci] = e.in;
       var subLib = libSync(st, libRules);
-      st.rows.push({k:'sub', t:e.t, out:e.out, in:e.in, setNo:cur.no,
+      cur.subUsed = (cur.subUsed||0) + 1;
+      st.rows.push({k:'sub', nth:cur.subUsed, t:e.t, out:e.out, in:e.in, setNo:cur.no,
                     us:cur.us, them:cur.them, setsUs:st.setsUs, setsThem:st.setsThem,
                     ourSide:sideAt(cur.no,cur.us,cur.them), lib:subLib, idx:i});
       continue;
@@ -847,6 +854,8 @@ function derive(){
   st.positions = positionsFrom(st.order, st.rot);
   st.curSet = cur;
   st.libRules = libRules;
+  st.subUsed = cur.subUsed || 0;
+  st.subLeft = Math.max(0, S.cfg.subPerSet - st.subUsed);
   st.toUsed = cur.toUsed;
   st.toLeft = { us: Math.max(0, S.cfg.toPerSet - (cur.toUsed.us||0)),
                 them: Math.max(0, S.cfg.toPerSet - (cur.toUsed.them||0)) };
@@ -1128,7 +1137,7 @@ function viewMatch(d){
   h +=     '<button class="minibtn'+(noTO?' off':'')+'" data-a="tosheet"'+(noTO?' disabled':'')+'>\u23F1 TM</button>';
   h +=   '</div>';
   h +=   '<div class="row">';
-  h +=     '<button class="minibtn'+((d.setOver||d.matchOver)?' off':'')+'" data-a="subsheet"'+endDis+'>⇄ Rempl.</button>';
+  h +=     '<button class="minibtn'+((d.setOver||d.matchOver)?' off':'')+'" data-a="subsheet"'+endDis+'>⇄ Rempl.'+((S.cfg.subPerSet>0 && d.subUsed>0) ? ' <b class="'+(d.subLeft?'':'over')+'">'+d.subUsed+'/'+S.cfg.subPerSet+'</b>' : '')+'</button>';
   h +=     '<button class="minibtn" data-a="sync">'+(S.video.t0?'\u{1F504} Re-sync':'\u{1F4F9} Top video')+'</button>';
   h +=   '</div>';
   h += '</div>';
@@ -1246,6 +1255,11 @@ function sheetSub(d){
   var autoLibId = (d.liberoFor!=null && d.libRules && d.libRules.auto) ? d.libRules.lib : null;
   var h = '<div class="scrim" data-a="close"><div class="sheet" data-stop="1">';
   h += '<h3>Remplacement</h3>';
+  if(S.cfg.subPerSet>0){
+    h += d.subLeft>0
+      ? '<p class="hint">'+d.subUsed+' remplacement'+(d.subUsed>1?'s':'')+' dans ce set \u00b7 '+d.subLeft+' restant'+(d.subLeft>1?'s':'')+' sur '+S.cfg.subPerSet+'.</p>'
+      : '<p class="hint warn">Limite de '+S.cfg.subPerSet+' remplacements atteinte pour ce set. L\'application ne bloque pas, mais l\'arbitre peut le refuser.</p>';
+  }
   if(!bench.length){ h += '<p class="hint">' + (libOnly
       ? 'Seul le libero est encore disponible, et il ne peut pas entrer comme joueur de champ : sa bascule avec le central est geree toute seule. Ajoute un remplacant dans la config.'
       : 'Aucun joueur sur le banc. Ajoute des joueurs dans la config.') + '</p>'; }
@@ -1464,6 +1478,12 @@ function viewConfig(d){
   [0,1,2,3].forEach(function(n){ h += '<option value="'+n+'"'+(S.cfg.toPerSet==n?' selected':'')+'>'+(n===0?'aucun':n+' temps mort'+(n>1?'s':''))+'</option>'; });
   h += '</select></div>';
   h += '<div class="fld" style="margin-bottom:0"><label>Duree indicative (secondes)</label><input class="mono" value="'+esc(S.cfg.toSec)+'" data-a="tosec" inputmode="numeric"></div>';
+  h += '</div>';
+  h += '<div class="card"><h4>Remplacements</h4>';
+  h += '<div class="fld" style="margin-bottom:0"><label>Par set</label><select data-a="subperset">';
+  [0,4,6,8,12].forEach(function(n){ h += '<option value="'+n+'"'+(S.cfg.subPerSet==n?' selected':'')+'>'+(n===0?'ne pas compter':n+' remplacements')+'</option>'; });
+  h += '</select></div>';
+  h += '<p class="hint" style="margin:10px 0 0">La regle en autorise six par equipe et par set. Le compteur ne couvre que ton equipe : la compo adverse n\'est pas suivie. Il affiche, il ne bloque pas.</p>';
   h += '<p class="hint" style="margin:10px 0 0">Le chrono ne coupe rien automatiquement : il passe en rouge au-dela de la duree et tu reprends quand tu veux.</p>';
   h += '</div>';
 
@@ -2169,6 +2189,7 @@ document.addEventListener('input', function(ev){
   if(a==='offset'){ S.video.offset = parseFloat(el.value)||0; save(); }
   if(a==='setsmax'){ S.cfg.setsMax=(Number(el.value)===3?3:5); S.cfg.tieAt=S.cfg.setsMax; save(); }
   if(a==='toperset'){ S.cfg.toPerSet=Math.min(5, Math.max(0, parseInt(el.value,10)||0)); save(); }
+  if(a==='subperset'){ S.cfg.subPerSet=Math.min(12, Math.max(0, parseInt(el.value,10)||0)); save(); }
   if(a==='tosec'){ S.cfg.toSec=Math.min(600, Math.max(5, parseInt(el.value,10)||30)); save(); }
 });
 

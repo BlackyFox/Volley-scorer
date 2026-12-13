@@ -35,6 +35,8 @@
 - Libéro automatique : il entre pour le central dès que celui-ci passe en zone
   arrière et perd le service, il ressort quand la rotation le ramènerait devant.
 - Temps morts : démarrage, fin, et décompte de ce qui reste par équipe.
+- Compteur de remplacements par set, affiché sur le bouton et rappelé dans la
+  feuille. Il alerte au-delà du quota mais ne bloque jamais.
 - Changement de côté à chaque set, rappel du changement à 8 points au set décisif.
 - Annulation protégée : un bandeau rappelle ce qui va être défait avant de le faire.
 - Bouton **moment fort** pour poser un marqueur horodaté sans quitter la saisie.
@@ -175,8 +177,6 @@ déclenchent la bascule automatique du libéro.
 - [ ] **Séries de points.** « 6 d'affilée » se déduit des événements déjà
       enregistrés, sans un appui de plus pendant le match.
 - [ ] **Durée des sets**, à partir des horodatages déjà présents.
-- [ ] **Compteur de remplacements**, six par équipe et par set — affiché, pas
-      bloquant.
 - [ ] **Export global** de tous les matchs depuis l'historique, pour une
       sauvegarde en un fichier.
 

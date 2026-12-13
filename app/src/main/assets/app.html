@@ -206,6 +206,7 @@ h2.vt{margin:0;padding:14px 14px 10px;font-size:20px}
 .plrow select.role.p{color:var(--us)} .plrow select.role.po{color:var(--pointu)}
 .plrow select.role.r4{color:var(--fg)} .plrow select.role.c{color:var(--warn)} .plrow select.role.l{color:var(--accent)}
 .legend{font-size:11px;color:var(--dim2);line-height:1.6;margin:9px 0 0}
+.foot{text-align:center;font-size:11px;color:var(--dim2);margin:18px 0 6px;letter-spacing:.02em}
 .legend b{color:var(--dim)}
 .plrow .mv{width:32px;height:40px;flex:none;background:var(--panel2);border:1px solid var(--line);border-radius:9px;font-size:14px;color:var(--dim)}
 .plrow .mv:active{background:var(--line)}
@@ -1371,6 +1372,45 @@ function sheetDelMatch(id){
    (lineup.map(id => pl(id).num)) : deux joueurs avec le meme numero et la
    compo exportee devient illisible a la relecture. On alerte sans bloquer,
    parce qu'un doublon est normal le temps de renumeroter une feuille. */
+/* Taille lisible. On reste en Ko/Mo : les matchs pesent quelques dizaines de Ko. */
+function fmtBytes(b){
+  if(typeof b!=='number' || !isFinite(b) || b<0) return null;   // isFinite(null) vaut true
+  if(b < 1024) return b+' o';
+  if(b < 1024*1024) return Math.round(b/1024)+' Ko';
+  return (b/1048576).toFixed(1).replace('.', ',')+' Mo';
+}
+/* Pied de page de la config : version du build, nombre de matchs, place occupee.
+   Sert surtout quand plusieurs builds circulent chez des testeurs — le versionCode
+   identifie precisement celui qui tourne sur le telephone. */
+function footText(){
+  var out = [], v = null;
+  if(NATIVE && window.Android && window.Android.appVersion){
+    try { v = String(window.Android.appVersion()||'').trim() || null; } catch(e){}
+  }
+  out.push('Volley Scorer' + (v ? ' ' + v : ''));
+  var nm = null;
+  try { nm = Store.list().length; } catch(e){}
+  if(nm!=null) out.push(nm + ' match' + (nm>1?'s':''));
+  var bytes = null;
+  if(NATIVE){
+    // dans l'app, les matchs sont des fichiers : localStorage ne dirait rien de vrai
+    if(window.Android && window.Android.usedBytes){
+      try { bytes = Number(window.Android.usedBytes()); } catch(e){}
+    }
+  } else {
+    try {
+      var tot = 0;
+      for(var i=0;i<localStorage.length;i++){
+        var key = localStorage.key(i);
+        if(key && key.indexOf('vs:')===0) tot += (localStorage.getItem(key)||'').length;
+      }
+      bytes = tot;
+    } catch(e){}
+  }
+  var hb = fmtBytes(bytes);
+  if(hb) out.push(hb);
+  return out.join(' \u00b7 ');
+}
 function dupNums(){
   var count = {}, out = {};
   (S.cfg.players||[]).forEach(function(p){
@@ -1515,6 +1555,7 @@ function viewConfig(d){
   h += '<button class="ghost" data-a="view" data-v="history">\u{1F5C2} Historique des matchs</button>';
   h += '<div style="height:12px"></div>';
   h += '<button class="ghost danger" data-a="reset">Effacer les points de ce match</button>';
+  h += '<p class="foot">'+esc(footText())+'</p>';
   h += '</div>';
   return '<div class="view">'+h+'</div>';
 }

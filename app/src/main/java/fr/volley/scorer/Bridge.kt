@@ -40,7 +40,9 @@ class Bridge(private val activity: MainActivity, private val store: Storage) {
     fun isNative(): Boolean = true
 
     @JavascriptInterface
-    fun appVersion(): String = BuildConfig.VERSION_NAME
+    /* Le versionName seul ne distingue pas deux builds : il reste fige entre
+       deux publications. Le versionCode, lui, est unique par build. */
+    fun appVersion(): String = BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")"
 
     // ---------------- matchs ----------------
 

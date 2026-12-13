@@ -1,0 +1,2291 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b0f14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Volley Scorer</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#0b0f14; --panel:#141b23; --panel2:#1c2631; --line:#2a3744;
+  --fg:#eef3f8; --dim:#8da2b5; --dim2:#5e7488;
+  --us:#2fbf71; --us-d:#1d8c4f; --them:#e5484d; --them-d:#a32a2e;
+  --accent:#4a9eff; --warn:#f5a524; --serve:#ffd60a; --pointu:#c084fc;
+  --r:14px;
+}
+html,body{margin:0;height:100%}
+body{
+  background:var(--bg); color:var(--fg);
+  font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  overscroll-behavior:none; -webkit-user-select:none; user-select:none;
+}
+/* --sa-* sont posees par l'app Android ; dans un navigateur on retombe
+   sur les env() standards. */
+:root{
+  --sa-top:env(safe-area-inset-top,0px);   --sa-right:env(safe-area-inset-right,0px);
+  --sa-bottom:env(safe-area-inset-bottom,0px); --sa-left:env(safe-area-inset-left,0px);
+}
+#app{
+  min-height:100%; display:flex; flex-direction:column;
+  padding:var(--sa-top) var(--sa-right) var(--sa-bottom) var(--sa-left);
+}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+button:disabled{opacity:.3;filter:saturate(.5)}
+button:disabled:active{transform:none}
+input,select{font:inherit;color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;-webkit-user-select:text;user-select:text;width:100%}
+input:focus,select:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums}
+
+/* ---------- top bar ---------- */
+.top{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+.top .sp{flex:1}
+.iconbtn{width:42px;height:42px;border-radius:11px;background:var(--panel2);display:flex;align-items:center;justify-content:center;font-size:19px;border:1px solid var(--line)}
+.iconbtn:active{background:var(--line)}
+.setbadge{font-size:12px;font-weight:700;letter-spacing:.09em;color:var(--dim);text-transform:uppercase}
+.clock{font-size:13px;color:var(--dim);display:flex;align-items:center;gap:5px}
+.clock.live{color:var(--serve)}
+
+/* ---------- scoreboard ---------- */
+.score{display:flex;align-items:stretch;background:var(--panel);border-bottom:1px solid var(--line)}
+.sbox{flex:1;padding:10px 12px 12px;min-width:0;position:relative}
+.sbox+.sbox{border-left:1px solid var(--line)}
+.sname{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:5px}
+.sval{font-size:46px;font-weight:800;line-height:1;letter-spacing:-.02em;margin-top:2px}
+.sbox.us .sval{color:var(--us)} .sbox.them .sval{color:var(--them)}
+.sets{font-size:12px;color:var(--dim2);margin-top:3px}
+.sideflag{font-size:9px;font-weight:800;letter-spacing:.1em;color:var(--dim2);
+  border:1px solid var(--line);border-radius:4px;padding:1px 5px;margin-left:5px;vertical-align:1px}
+.toleft{display:inline-flex;gap:3px;margin-left:6px;vertical-align:middle}
+.toleft i{width:6px;height:6px;border-radius:50%;background:var(--dim2);display:block}
+.toleft i.on{background:var(--accent)}
+.tobar{margin:12px 12px 0;padding:15px;border-radius:var(--r);background:#1a2733;border:1px solid var(--accent);text-align:center}
+.tobar .lbl{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-weight:800}
+.tobar .who{font-size:17px;font-weight:800;margin:3px 0 6px}
+.tobar .cd{font-size:44px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.tobar .cd.over{color:var(--them)}
+.tobar .go{background:var(--accent);color:#04121f;font-weight:800;border-radius:11px;padding:15px;width:100%;font-size:16px;margin-top:12px}
+.switch8{margin:12px 12px 0;padding:11px 13px;border-radius:var(--r);background:#2a2208;border:1px solid var(--warn);font-size:13px;color:var(--warn);font-weight:600;text-align:center}
+.servedot{width:9px;height:9px;border-radius:50%;background:var(--serve);box-shadow:0 0 8px var(--serve);flex:none}
+
+/* ---------- court ---------- */
+.court-wrap{padding:12px 12px 0;flex:1 1 auto;display:flex;flex-direction:column;
+  justify-content:center;min-height:0}
+.net{height:0;border-top:2px dashed var(--dim2);margin:0 0 8px;position:relative}
+.net span{position:absolute;top:-8px;left:50%;transform:translateX(-50%);background:var(--bg);padding:0 8px;font-size:10px;letter-spacing:.14em;color:var(--dim2);text-transform:uppercase}
+.court{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);
+  gap:7px;flex:1 1 auto;min-height:156px;max-height:330px}
+.slot{
+  background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);
+  padding:9px 6px 8px;text-align:center;position:relative;min-height:74px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  transition:transform .06s,background .12s;
+}
+.slot:active{transform:scale(.96);background:var(--line)}
+.slot.server{border-color:var(--serve);background:#211d08}
+.slot .pos{position:absolute;top:4px;left:6px;font-size:9px;font-weight:700;color:var(--dim2);letter-spacing:.06em}
+.slot .num{font-size:24px;font-weight:800;line-height:1.05}
+.slot .nm{font-size:11px;color:var(--dim);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.slot .srv{position:absolute;top:3px;right:5px;font-size:12px}
+.slot .rl{position:absolute;bottom:3px;right:6px;font-size:9px;font-weight:800;letter-spacing:.04em}
+.slot .rl.l{color:var(--accent)} .slot .rl.c{color:var(--warn)}
+.slot .rl.p{color:var(--us)} .slot .rl.po{color:var(--pointu)} .slot .rl.r4{color:var(--dim)}
+.serverpick{display:flex;flex-wrap:wrap;gap:7px}
+.serverpick button{flex:1 1 60px;padding:12px 4px;border-radius:11px;background:var(--panel2);border:1px solid var(--line);font-weight:800;font-size:15px;color:var(--dim)}
+.serverpick button.on{background:var(--serve);border-color:var(--serve);color:#1a1400}
+.serverpick button small{display:block;font-size:10px;font-weight:600;opacity:.75;margin-top:1px}
+.togg{display:flex;align-items:center;gap:11px;padding:4px 0;width:100%}
+.togg .sw{width:50px;height:30px;border-radius:30px;background:var(--line);flex:none;position:relative;transition:background .15s}
+.togg .sw i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--dim);transition:transform .15s,background .15s}
+.togg.on .sw{background:var(--us-d)} .togg.on .sw i{transform:translateX(20px);background:#fff}
+.togg span{font-size:14px;font-weight:600;text-align:left}
+
+/* ---------- actions ---------- */
+.actions{padding:12px;display:flex;flex-direction:column;gap:9px;margin-top:auto}
+.big{
+  border-radius:var(--r);padding:17px 14px;font-size:17px;font-weight:700;
+  display:flex;align-items:center;justify-content:center;gap:9px;border:1px solid transparent;
+}
+.big:active{transform:scale(.985);filter:brightness(1.15)}
+.big.us{background:var(--us-d);border-color:var(--us)}
+.big.them{background:var(--them-d);border-color:var(--them)}
+.big .sub{font-size:12px;font-weight:600;opacity:.75}
+/* Rappel de ce qui vient d'etre enregistre : sans lui, annuler se fait a
+   l'aveugle au moment ou l'on en a le plus besoin. */
+.lastev{display:flex;align-items:center;gap:9px;background:var(--panel);border:1px solid var(--line);
+  border-left-width:4px;border-radius:12px;padding:9px 11px;min-height:44px}
+.lastev.us{border-left-color:var(--us)} .lastev.them{border-left-color:var(--them)}
+.lastev.other{border-left-color:var(--accent)}
+.lastev.none{border-left-color:var(--line);justify-content:center}
+.lastev .ic{font-size:15px;flex:none}
+.lastev .tx{flex:1;min-width:0;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lastev .tx small{display:block;font-size:11px;font-weight:500;color:var(--dim2)}
+.lastev .sc{font-size:14px;font-weight:800;flex:none;font-variant-numeric:tabular-nums}
+.lastev .sc .a{color:var(--us)} .lastev .sc .b{color:var(--them)}
+.lastev.none span{font-size:12px;color:var(--dim2)}
+.row{display:flex;gap:9px}
+.row>*{flex:1}
+.minibtn{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 8px;font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--dim)}
+.minibtn:active{background:var(--line)}
+.minibtn.off{opacity:.35}
+
+/* ---------- banner ---------- */
+.banner{margin:12px 12px 0;padding:14px;border-radius:var(--r);background:var(--panel2);border:1px solid var(--accent);text-align:center}
+.banner b{display:block;font-size:16px;margin-bottom:3px}
+.banner small{color:var(--dim);display:block;margin-bottom:11px}
+.banner .go{background:var(--accent);color:#04121f;font-weight:800;border-radius:11px;padding:14px;width:100%;font-size:16px}
+
+/* ---------- sheet / modal ---------- */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.66);display:flex;align-items:flex-end;z-index:50;backdrop-filter:blur(2px)}
+.sheet{
+  background:var(--panel);width:100%;border-radius:20px 20px 0 0;border-top:1px solid var(--line);
+  padding:16px 14px calc(16px + var(--sa-bottom));max-height:88vh;overflow-y:auto;
+  animation:up .16s ease-out;
+}
+@keyframes up{from{transform:translateY(22px)}}
+.sheet h3{margin:0 0 3px;font-size:19px}
+.sheet .hint{color:var(--dim);font-size:13px;margin:0 0 14px}
+.opt{display:flex;align-items:center;gap:12px;padding:16px 14px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);margin-bottom:8px;width:100%;text-align:left;font-size:16px;font-weight:600}
+.opt:active{background:var(--line)}
+.opt .ico{font-size:21px;width:28px;text-align:center;flex:none}
+.opt .d{font-size:12px;color:var(--dim);font-weight:500}
+.opt.cancel{justify-content:center;background:transparent;color:var(--dim);font-weight:600}
+.opt.bad{background:var(--them-d);border-color:var(--them)}
+
+/* ---------- views ---------- */
+.view{flex:1;display:flex;flex-direction:column;min-height:0}
+.scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 12px calc(20px + var(--sa-bottom))}
+h2.vt{margin:0;padding:14px 14px 10px;font-size:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:13px;margin-bottom:12px}
+.card h4{margin:0 0 10px;font-size:13px;letter-spacing:.07em;text-transform:uppercase;color:var(--dim)}
+.fld{margin-bottom:11px}
+.fld label{display:block;font-size:12px;color:var(--dim);margin-bottom:5px;font-weight:600}
+.plrow{display:flex;gap:7px;align-items:center;margin-bottom:7px}
+.plrow .n{width:54px;flex:none;padding:10px 6px;text-align:center}
+.plrow .onfield{width:26px;flex:none;text-align:center;font-size:10px;font-weight:800;color:var(--us);letter-spacing:.04em}
+.plrow .onfield.bench{color:var(--dim2)}
+.plrow select.role{width:68px;flex:none;padding:10px 4px;font-size:13px;font-weight:800;text-align:center;text-align-last:center;color:var(--dim2)}
+.plrow select.role.p{color:var(--us)} .plrow select.role.po{color:var(--pointu)}
+.plrow select.role.r4{color:var(--fg)} .plrow select.role.c{color:var(--warn)} .plrow select.role.l{color:var(--accent)}
+.legend{font-size:11px;color:var(--dim2);line-height:1.6;margin:9px 0 0}
+.legend b{color:var(--dim)}
+.plrow .mv{width:32px;height:40px;flex:none;background:var(--panel2);border:1px solid var(--line);border-radius:9px;font-size:14px;color:var(--dim)}
+.plrow .mv:active{background:var(--line)}
+.add{width:100%;padding:13px;border:1px dashed var(--line);border-radius:12px;color:var(--accent);font-weight:700;background:var(--panel2)}
+.seg{display:flex;gap:6px;background:var(--panel2);padding:4px;border-radius:12px;border:1px solid var(--line)}
+.seg button{flex:1;padding:11px 6px;border-radius:9px;font-size:14px;font-weight:600;color:var(--dim)}
+.seg button.on{background:var(--accent);color:#04121f;font-weight:800}
+.sharebtn{width:100%;background:var(--us-d);border:1px solid var(--us);border-radius:12px;padding:16px;font-size:16px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:9px}
+.sharebtn:active{filter:brightness(1.15)}
+.primary{width:100%;background:var(--accent);color:#04121f;font-weight:800;border-radius:12px;padding:16px;font-size:16px;margin-top:4px}
+.ghost{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px;font-weight:700;color:var(--fg)}
+.danger{color:var(--them);border-color:var(--them-d)}
+
+/* ---------- timeline ---------- */
+.tl{display:flex;flex-direction:column;gap:6px}
+.ev{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-left-width:4px;border-radius:10px;padding:9px 11px}
+.ev.us{border-left-color:var(--us)} .ev.them{border-left-color:var(--them)} .ev.sub{border-left-color:var(--warn)} .ev.to{border-left-color:var(--accent)}
+.ev .tc{font-size:11px;color:var(--dim2);width:62px;flex:none}
+.ev .bd{flex:1;min-width:0}
+.ev .t1{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev .t2{font-size:11px;color:var(--dim)}
+.ev .sc{font-size:14px;font-weight:800;flex:none}
+.ev .sc .a{color:var(--us)} .ev .sc .b{color:var(--them)}
+.rotrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.rotrow:last-child{border-bottom:none}
+.rotrow .lb{width:50px;flex:none;font-size:13px;font-weight:800;line-height:1.15}
+.rotrow .lb small{display:block;font-size:10px;color:var(--dim2);font-weight:600;letter-spacing:.02em}
+/* Barre empilee : sa longueur dit le volume de points joues dans la
+   rotation, son partage dit ce qu'on y gagne et ce qu'on y perd. */
+.rotbar{flex:1;display:flex;align-items:center;min-width:0}
+.rotbar .in{display:flex;height:24px;border-radius:5px;overflow:hidden;background:var(--panel2);
+  border:1px solid var(--line);min-width:14px}
+.rotbar .w,.rotbar .l{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;overflow:hidden}
+.rotbar .w{background:var(--us);color:#04240f}
+.rotbar .l{background:var(--them);color:#2b0506}
+.rotrow .df{width:32px;flex:none;text-align:right;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
+.rotrow .df.p{color:var(--us)} .rotrow .df.n{color:var(--them)} .rotrow .df.z{color:var(--dim2)}
+.segsm{display:flex;gap:5px;background:var(--panel2);padding:3px;border-radius:10px;border:1px solid var(--line);margin-bottom:12px}
+.segsm button{flex:1;padding:8px 4px;border-radius:7px;font-size:12px;font-weight:700;color:var(--dim)}
+.segsm button.on{background:var(--accent);color:#04121f}
+.setsep{font-size:11px;letter-spacing:.1em;color:var(--dim2);text-transform:uppercase;padding:12px 2px 4px;font-weight:700}
+.empty{text-align:center;color:var(--dim2);padding:40px 20px;font-size:14px}
+pre.out{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:11px;font-size:10px;max-height:190px;overflow:auto;white-space:pre;color:var(--dim);-webkit-user-select:text;user-select:text;margin:0 0 10px}
+.stat{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.stat:last-child{border:none}
+.stat b{font-variant-numeric:tabular-nums}
+.mcard{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 13px;margin-bottom:10px}
+.mcard.cur{border-color:var(--accent)}
+.mcard .l1{display:flex;align-items:baseline;gap:8px}
+.mcard .dt{font-size:11px;color:var(--dim2);letter-spacing:.04em}
+.mcard .tag{margin-left:auto;font-size:10px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;padding:3px 7px;border-radius:20px;background:var(--panel2);color:var(--dim)}
+.mcard .tag.live{background:#14331f;color:var(--us)}
+.mcard .tag.cur{background:#10273f;color:var(--accent)}
+.mcard .vs{font-size:16px;font-weight:700;margin:5px 0 2px;display:flex;align-items:center;gap:9px}
+.mcard .vs b{font-size:19px;font-variant-numeric:tabular-nums}
+.mcard .sub{font-size:12px;color:var(--dim)}
+.mcard .acts{display:flex;gap:7px;margin-top:11px}
+.mcard .acts button{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:11px 6px;font-size:13px;font-weight:600;color:var(--dim)}
+.mcard .acts button:active{background:var(--line)}
+.mcard .acts button.open{background:var(--accent);color:#04121f;font-weight:800;border-color:var(--accent)}
+.mcard .acts button.del{color:var(--them)}
+.hbar{display:flex;gap:9px;margin-bottom:13px}
+.hbar button{flex:1;border-radius:12px;padding:15px;font-weight:800;font-size:15px}
+.hbar .new{background:var(--us-d);border:1px solid var(--us)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(26px + var(--sa-bottom));background:var(--fg);color:var(--bg);padding:11px 18px;border-radius:30px;font-size:14px;font-weight:700;z-index:99;animation:up .15s;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<input type="file" id="imp-file" accept=".json,application/json,text/plain" style="display:none">
+<script>
+'use strict';
+
+/* =========================================================
+   MODELE
+   Tout l'etat du match se deduit de la liste d'evenements.
+   events[] = { k:'pt'|'sub'|'set', ... }  (ordre chronologique)
+     pt : { k:'pt', t, team:'us'|'them', type, pid }
+     sub: { k:'sub', t, out:pid, in:pid }
+     set: { k:'set', t, order:[6 pid], serve:'us'|'them' }  (debut de set)
+   Rien n'est mute : l'undo retire le dernier evenement et on recalcule.
+   ========================================================= */
+
+var PT_TYPES = {
+  attack:    { label:'Attaque',       ico:'\u{1F3D0}', team:'us' },
+  block:     { label:'Bloc',          ico:'\u{1F9F1}', team:'us' },
+  ace:       { label:'Ace (service)', ico:'\u{1F3AF}', team:'us' },
+  other:     { label:'Autre',         ico:'\u{2795}',  team:'us' },
+  opp_error: { label:'Faute adverse', ico:'\u{274C}',  team:'us' },
+  opp_point: { label:'Point adverse', ico:'\u{2B07}',  team:'them' },
+  our_error: { label:'Notre faute',   ico:'\u{1F6AB}', team:'them' }
+};
+
+/* Postes : purement descriptifs, pour reperer les joueurs et faciliter les
+   changements. Aucune contrainte de placement : un pointu peut tenir le
+   poste de R4 tout un set. Seuls 'C' et 'L' pilotent la bascule du libero. */
+var POSTES = [
+  { k:'',   ab:'-',  full:'poste non defini' },
+  { k:'P',  ab:'P',  full:'Passeur' },
+  { k:'PO', ab:'PO', full:'Pointu' },
+  { k:'R4', ab:'R4', full:'Receptionneur-attaquant' },
+  { k:'C',  ab:'C',  full:'Central' },
+  { k:'L',  ab:'L',  full:'Libero' }
+];
+var VALID_POSTES = {'':1, 'P':1, 'PO':1, 'R4':1, 'C':1, 'L':1};
+function cleanRole(k){ return (typeof k==='string' && VALID_POSTES[k]) ? k : ''; }
+function cleanTeam(t){ return t==='them' ? 'them' : 'us'; }
+function poste(k){
+  var ck = cleanRole(k);
+  for(var i=0;i<POSTES.length;i++) if(POSTES[i].k===ck) return POSTES[i];
+  return POSTES[0];
+}
+function posteCls(k){ return cleanRole(k).toLowerCase(); }
+
+var S = {
+  cfg: {
+    team: 'Mon equipe',
+    opp: 'Adverse',
+    players: [],          // [{id,num,name,role}] role = poste, cf POSTES
+    firstServe: 'us',
+    startServerId: null,  // joueur place en P1 au debut du set
+    liberoAuto: true,     // le libero remplace le central en zone arriere
+    ourSide: 'left',      // notre cote du terrain au set 1 ; on change a chaque set
+    toPerSet: 2,          // temps morts par equipe et par set
+    toSec: 30,            // duree d'un temps mort
+    setsMax: 5,
+    tieAt: 5              // set decisif (15 pts)
+  },
+  events: [],
+  video: { t0: null, offset: 0, prevT0: null, prevOffset: 0 }, // t0 = ms epoch du top video, offset = correction en s
+  id: null,
+  meta: { createdAt:0, label:'' },
+  view: 'match',
+  statSet: 0,          // 0 = tout le match, sinon le numero du set
+  sheet: null,
+  pendingServe: null,   // service choisi a la main pour le prochain set
+  pendingT: null,       // instant du 1er appui avant ouverture d'une feuille de point
+  nextId: 1
+};
+
+/* =========================================================
+   STOCKAGE
+   Dans l'app Android : un fichier JSON par match, via le pont natif.
+   Dans un navigateur : localStorage, pour pouvoir developper et tester.
+   La meme API dans les deux cas, le reste du code ignore ou il tourne.
+   ========================================================= */
+var NATIVE = (function(){
+  try { return !!(window.Android && window.Android.isNative && window.Android.isNative()); }
+  catch(e){ return false; }
+})();
+
+var LS = 'volley-scorer-v1';          // ancienne cle mono-match (migration)
+var LS_IDS = 'vs:ids', LS_CUR = 'vs:current';
+
+var Store = {
+  list: function(){
+    try {
+      if(NATIVE) return JSON.parse(window.Android.listMatches() || '[]');
+      var ids = JSON.parse(localStorage.getItem(LS_IDS) || '[]'), out = [];
+      ids.forEach(function(id){
+        try { var m = localStorage.getItem('vs:meta:'+id); if(m) out.push(JSON.parse(m)); } catch(e){}
+      });
+      out.sort(function(a,b){ return (b.updatedAt||0)-(a.updatedAt||0); });
+      return out;
+    } catch(e){ return []; }
+  },
+  load: function(id){
+    try {
+      var raw = NATIVE ? window.Android.loadMatch(id) : localStorage.getItem('vs:match:'+id);
+      return raw ? JSON.parse(raw) : null;
+    } catch(e){ return null; }
+  },
+  save: function(id, match, meta){
+    try {
+      var j = JSON.stringify(match), m = JSON.stringify(meta);
+      if(NATIVE) return window.Android.saveMatch(id, j, m);
+      localStorage.setItem('vs:match:'+id, j);
+      localStorage.setItem('vs:meta:'+id, m);
+      var ids = JSON.parse(localStorage.getItem(LS_IDS) || '[]');
+      if(ids.indexOf(id)<0){ ids.push(id); localStorage.setItem(LS_IDS, JSON.stringify(ids)); }
+      return true;
+    } catch(e){ return false; }
+  },
+  remove: function(id){
+    try {
+      if(NATIVE) return window.Android.deleteMatch(id);
+      localStorage.removeItem('vs:match:'+id); localStorage.removeItem('vs:meta:'+id);
+      var ids = JSON.parse(localStorage.getItem(LS_IDS) || '[]').filter(function(x){ return x!==id; });
+      localStorage.setItem(LS_IDS, JSON.stringify(ids));
+      return true;
+    } catch(e){ return false; }
+  },
+  current: function(){
+    try { return NATIVE ? (localStorage.getItem(LS_CUR)||null) : (localStorage.getItem(LS_CUR)||null); }
+    catch(e){ return null; }
+  },
+  setCurrent: function(id){ try{ localStorage.setItem(LS_CUR, id); }catch(e){} }
+};
+
+function newId(){
+  return 'm' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,7);
+}
+/* Serialisation du match courant. */
+function snapshot(){
+  return { v:2, id:S.id, meta:S.meta,
+           cfg:S.cfg, events:S.events, video:S.video, nextId:S.nextId,
+           createdAt:S.meta.createdAt, updatedAt:Date.now() };
+}
+function teamName(){ var s=String(S.cfg.team==null?'':S.cfg.team).trim(); return s || 'Mon equipe'; }
+function oppName(){ var s=String(S.cfg.opp==null?'':S.cfg.opp).trim(); return s || 'Adverse'; }
+
+/* Resume lu par l'ecran Historique : volontairement leger. */
+function summary(){
+  var d = derive();
+  return { id:S.id, createdAt:S.meta.createdAt, updatedAt:Date.now(),
+           label:S.meta.label||'', team:teamName(), opp:oppName(),
+           setsUs:d.setsUs, setsThem:d.setsThem,
+           setNo:d.setNo, us:d.us, them:d.them,
+           points:S.events.filter(function(e){return e.k==='pt';}).length,
+           done:d.matchOver };
+}
+function save(){
+  if(!S.id) return;
+  try { Store.save(S.id, snapshot(), summary()); Store.setCurrent(S.id); }
+  catch(e){ /* stockage indisponible : la partie continue en memoire */ }
+}
+function sanitizeEvents(raw){
+  if(!Array.isArray(raw)) return [];
+  var out = [], lim = Math.min(raw.length, 5000);
+  for(var i=0;i<lim;i++){
+    var e = raw[i];
+    if(!e || typeof e!=='object') continue;
+    var t = Number(e.t);
+    if(!isFinite(t) || t<=0) t = Date.now();
+    if(e.k==='pt'){
+      var pid = (e.pid!=null && Number.isInteger(Number(e.pid)) && Number(e.pid)>0) ? Number(e.pid) : null;
+      var tp = (typeof e.type==='string' && e.type.length>0) ? e.type.slice(0,32) : 'other';
+      out.push({ k:'pt', t:t, team:cleanTeam(e.team), type:tp, pid:pid });
+    } else if(e.k==='sub'){
+      var oId = Number(e.out), iId = Number(e.in);
+      if(Number.isInteger(oId) && oId>0 && Number.isInteger(iId) && iId>0 && oId!==iId){
+        out.push({ k:'sub', t:t, out:oId, in:iId });
+      }
+    } else if(e.k==='set'){
+      var ord = Array.isArray(e.order)
+        ? e.order.slice(0,6).map(Number).filter(function(n){ return Number.isInteger(n) && n>0; })
+        : [];
+      var se = { k:'set', t:t, order:ord, serve:cleanTeam(e.serve) };
+      if(typeof e.liberoAuto==='boolean') se.liberoAuto = e.liberoAuto;
+      if('libId' in e){
+        var lid = e.libId==null ? null : Number(e.libId);
+        se.libId = (lid!=null && Number.isInteger(lid) && lid>0) ? lid : null;
+      }
+      if(Array.isArray(e.midIds)){
+        se.midIds = e.midIds.slice(0,12).map(Number).filter(function(n){ return Number.isInteger(n) && n>0; });
+      }
+      if(e.auto1) se.auto1 = true;
+      out.push(se);
+    } else if(e.k==='to'){
+      out.push({ k:'to', t:t, team:cleanTeam(e.team) });
+    } else if(e.k==='toe'){
+      out.push({ k:'toe', t:t });
+    } else if(e.k==='hl'){
+      out.push({ k:'hl', t:t });
+    }
+  }
+  return out;
+}
+
+/* Applique un match charge a l'etat courant. */
+function adopt(m){
+  if(!m || typeof m!=='object' || !m.cfg || typeof m.cfg!=='object') return false;
+  S.id = String(m.id || newId());
+  var cr = Number(m.meta && m.meta.createdAt);
+  S.meta = {
+    createdAt: (isFinite(cr) && cr>0) ? cr : Date.now(),
+    label: String((m.meta && m.meta.label) || '').slice(0,100)
+  };
+  S.cfg = Object.assign(defaultCfg(), m.cfg);
+  S.nextId = Number(m.nextId) || 1;
+  normalizeCfg();
+  S.events = sanitizeEvents(m.events);
+  var vd = (m.video && typeof m.video==='object') ? m.video : {};
+  var vt0 = (vd.t0!=null && isFinite(Number(vd.t0)) && Number(vd.t0)>0) ? Number(vd.t0) : null;
+  var vpt0 = (vd.prevT0!=null && isFinite(Number(vd.prevT0)) && Number(vd.prevT0)>0) ? Number(vd.prevT0) : null;
+  S.video = {
+    t0: vt0,
+    offset: isFinite(Number(vd.offset)) ? Number(vd.offset) : 0,
+    prevT0: vpt0,
+    prevOffset: isFinite(Number(vd.prevOffset)) ? Number(vd.prevOffset) : 0
+  };
+  S.pendingServe = null; S.pendingT = null; S.sheet = null; S.subOut = null;
+  return true;
+}
+function defaultCfg(){
+  return { team:'Mon equipe', opp:'Adverse', players:[], firstServe:'us',
+           startServerId:null, liberoAuto:true, ourSide:'left',
+           toPerSet:2, toSec:30, setsMax:5, tieAt:5 };
+}
+function normalizeCfg(){
+  S.cfg.team = String(S.cfg.team==null ? 'Mon equipe' : S.cfg.team).slice(0,80);
+  S.cfg.opp  = String(S.cfg.opp==null  ? 'Adverse'    : S.cfg.opp).slice(0,80);
+  S.cfg.firstServe = cleanTeam(S.cfg.firstServe);
+  if(S.cfg.ourSide!=='left' && S.cfg.ourSide!=='right') S.cfg.ourSide='left';
+  S.cfg.liberoAuto = (S.cfg.liberoAuto !== false);
+  var tps = Number(S.cfg.toPerSet);
+  S.cfg.toPerSet = (isFinite(tps) && tps>=0) ? Math.min(5, Math.floor(tps)) : 2;
+  var ts = Number(S.cfg.toSec);
+  S.cfg.toSec = (isFinite(ts) && ts>=5) ? Math.min(600, Math.floor(ts)) : 30;
+  S.cfg.setsMax = (Number(S.cfg.setsMax)===3) ? 3 : 5;
+  S.cfg.tieAt = S.cfg.setsMax;
+
+  var rawPl = Array.isArray(S.cfg.players) ? S.cfg.players.slice(0,30) : [];
+  var seen = {}, cleanPl = [], libSeen = false, maxId = 0;
+  for(var i=0;i<rawPl.length;i++){
+    var p = rawPl[i];
+    if(!p || typeof p!=='object') continue;
+    var id = Number(p.id);
+    if(!Number.isInteger(id) || id<=0 || seen[id]) id = maxId + 1;
+    seen[id] = 1;
+    if(id > maxId) maxId = id;
+    var rl = cleanRole(p.role);
+    if(rl==='L'){ if(libSeen) rl=''; else libSeen=true; }
+    cleanPl.push({
+      id: id,
+      num: String(p.num==null ? '' : p.num).slice(0,8),
+      name: String(p.name==null ? '' : p.name).slice(0,60),
+      role: rl
+    });
+  }
+  S.cfg.players = cleanPl;
+  if(!Number.isInteger(S.nextId) || S.nextId <= maxId) S.nextId = maxId + 1;
+  var srv = Number(S.cfg.startServerId);
+  var st6 = starters().map(function(p){ return p.id; });
+  S.cfg.startServerId = (Number.isInteger(srv) && st6.indexOf(srv)>=0) ? srv : null;
+}
+
+/* Nouveau match : on repart de la compo du dernier, c'est presque toujours
+   la meme equipe d'une rencontre a l'autre. */
+function newMatch(fromCfg){
+  var cfg = fromCfg ? JSON.parse(JSON.stringify(fromCfg)) : defaultCfg();
+  if(!fromCfg){
+    cfg.players = [];
+    for(var i=1;i<=6;i++) cfg.players.push({id:i, num:String(i), name:'', role:''});
+  }
+  cfg.opp = fromCfg ? '' : 'Adverse';
+  S.id = newId();
+  S.meta = { createdAt:Date.now(), label:'' };
+  S.cfg = cfg;
+  S.events = [];
+  S.video = { t0:null, offset:0, prevT0:null, prevOffset:0 };
+  S.nextId = Math.max.apply(null, [0].concat((cfg.players||[]).map(function(p){return Number(p.id)||0;}))) + 1;
+  S.pendingServe = null; S.pendingT = null; S.sheet = null; S.subOut = null;
+  normalizeCfg();
+  save();
+}
+
+/* Execute fn avec un autre match charge, puis restaure l'etat courant.
+   Sert aux exports depuis l'ecran Historique, sans quitter le match en cours. */
+function withMatch(id, fn){
+  var keep = { id:S.id, meta:S.meta, cfg:S.cfg, events:S.events, video:S.video, nextId:S.nextId,
+               pendingServe:S.pendingServe, pendingT:S.pendingT, sheet:S.sheet, subOut:S.subOut };
+  var m = Store.load(id);
+  if(!m) return null;
+  var out;
+  try { adopt(m); out = fn(); }
+  finally {
+    S.id=keep.id; S.meta=keep.meta; S.cfg=keep.cfg;
+    S.events=keep.events; S.video=keep.video; S.nextId=keep.nextId;
+    S.pendingServe=keep.pendingServe; S.pendingT=keep.pendingT; S.sheet=keep.sheet; S.subOut=keep.subOut;
+  }
+  return out;
+}
+
+/* Reprise de l'ancienne sauvegarde mono-match de la version web. */
+function migrateLegacy(){
+  try {
+    var raw = localStorage.getItem(LS);
+    if(!raw) return null;
+    var d = JSON.parse(raw);
+    if(!d || !d.cfg) return null;
+    var id = newId();
+    var m = { v:2, id:id, meta:{createdAt:Date.now(), label:'Match repris de la version web'},
+              cfg:d.cfg, events:d.events||[], video:d.video||{t0:null,offset:0},
+              nextId:d.nextId||1, createdAt:Date.now(), updatedAt:Date.now() };
+    adopt(m); save();
+    localStorage.removeItem(LS);
+    return id;
+  } catch(e){ return null; }
+}
+
+function pl(id){
+  for(var i=0;i<S.cfg.players.length;i++) if(S.cfg.players[i].id===id) return S.cfg.players[i];
+  return {id:id,num:'?',name:'?'};
+}
+function target(setNo){ return setNo >= S.cfg.tieAt ? 15 : 25; }
+function liberoId(){
+  for(var i=0;i<S.cfg.players.length;i++) if(S.cfg.players[i].role==='L') return S.cfg.players[i].id;
+  return null;
+}
+function midIds(){
+  return S.cfg.players.filter(function(p){return p.role==='C';}).map(function(p){return p.id;});
+}
+/* les 6 premiers joueurs non-libero, tournes pour que le serveur choisi soit en P1 */
+function starters(){ return S.cfg.players.filter(function(p){return p.role!=='L';}).slice(0,6); }
+function startingOrder(){
+  var six = starters().map(function(p){return p.id;});
+  if(six.length<6) return six;
+  var k = S.cfg.startServerId ? six.indexOf(S.cfg.startServerId) : 0;
+  if(k>0) six = six.slice(k).concat(six.slice(0,k));
+  return six;
+}
+/* Les equipes changent de cote a chaque set, et a 8 points au set decisif. */
+function otherSide(sd){ return sd==='left' ? 'right' : 'left'; }
+function sideForSet(no){
+  return (no % 2 === 1) ? S.cfg.ourSide : otherSide(S.cfg.ourSide);
+}
+function sideAt(no, us, them){
+  var base = sideForSet(no);
+  if(no >= S.cfg.tieAt && ((us||0) >= 8 || (them||0) >= 8)) return otherSide(base);
+  return base;
+}
+/* true = notre score s'affiche a gauche a cet instant du set */
+function usLeft(no){ return sideForSet(no)==='left'; }
+function usLeftAt(no, us, them){ return sideAt(no, us, them)==='left'; }
+
+function posOf(idx, rot){ return (idx - rot + 6) % 6; }   /* 0 = P1 */
+function idxOf(pos, rot){ return (pos + rot) % 6; }
+
+function playerUsedInMatch(pid){
+  for(var i=0;i<S.events.length;i++){
+    var e = S.events[i];
+    if(e.pid===pid || e.out===pid || e.in===pid || e.libId===pid) return true;
+    if(Array.isArray(e.order) && e.order.indexOf(pid)>=0) return true;
+    if(Array.isArray(e.midIds) && e.midIds.indexOf(pid)>=0) return true;
+  }
+  return false;
+}
+function currentLibRules(e){
+  return {
+    auto: (e && typeof e.liberoAuto==='boolean') ? e.liberoAuto : !!S.cfg.liberoAuto,
+    lib:  (e && 'libId' in e) ? e.libId : liberoId(),
+    mids: (e && Array.isArray(e.midIds)) ? e.midIds : midIds()
+  };
+}
+function makeSetEvent(t, serve, auto1){
+  var ev = {
+    k: 'set',
+    t: t || Date.now(),
+    order: startingOrder(),
+    serve: cleanTeam(serve),
+    liberoAuto: !!S.cfg.liberoAuto,
+    libId: liberoId(),
+    midIds: midIds()
+  };
+  if(auto1) ev.auto1 = true;
+  return ev;
+}
+
+/* --- Libero automatique ---------------------------------
+   Entre pour un central des que celui-ci est en zone arriere
+   et n'a plus le service ; ressort quand il atteindrait la
+   zone avant (ou devrait servir). Renvoie 'in' | 'out' | null.
+   -------------------------------------------------------- */
+function libSync(st, rules){
+  var r = rules || currentLibRules(null);
+  if(!r.auto) return null;
+  var lib = r.lib; if(!lib) return null;
+  var mids = r.mids; if(!mids || !mids.length) return null;
+  if(st.order.length<6) return null;
+
+  var li = st.order.indexOf(lib);
+  if(li>=0){
+    var pos = posOf(li, st.rot);
+    if((pos>=1 && pos<=3) || (pos===0 && st.serve==='us')){
+      if(st.liberoFor!=null){ st.order[li] = st.liberoFor; st.liberoFor = null; return 'out'; }
+    }
+    return null;
+  }
+  var wanted = (st.serve==='them') ? [0,5,4] : [5,4];
+  for(var w=0;w<wanted.length;w++){
+    var idx = idxOf(wanted[w], st.rot);
+    if(mids.indexOf(st.order[idx])>=0){
+      st.liberoFor = st.order[idx];
+      st.order[idx] = lib;
+      return 'in';
+    }
+  }
+  return null;
+}
+
+/* ---------------------------------------------------------
+   DERIVATION : rejoue tous les evenements
+   --------------------------------------------------------- */
+function derive(){
+  var st = {
+    sets: [],           // [{no, us, them, winner, order0, serve0, points:[], done}]
+    setNo: 1,
+    us: 0, them: 0,
+    setsUs: 0, setsThem: 0,
+    order: [],          // ordre de rotation courant (index 0 = P1)
+    rot: 0,
+    serve: S.cfg.firstServe,
+    rows: [],           // timeline enrichie, 1 par evenement
+    matchOver: false,
+    setOver: false,
+    lastSetWinner: null,
+    liberoFor: null,    // central actuellement remplace par le libero
+    toOpen: null,       // temps mort en cours {team, t}
+    toUsed: {us:0, them:0}
+  };
+
+  var hlSeen = 0;
+  var startOrder = startingOrder();
+  var libRules = currentLibRules(null);
+  var cur = { no:1, us:0, them:0, order:startOrder.slice(), serve:S.cfg.firstServe, done:false, winner:null, points:0, toUsed:{us:0,them:0}, justSwitched:false };
+  st.order = startOrder.slice();
+  st.serve = S.cfg.firstServe;
+  libSync(st, libRules);
+
+  function closeSet(){
+    cur.done = true;
+    cur.winner = cur.us > cur.them ? 'us' : 'them';
+    if(cur.winner==='us') st.setsUs++; else st.setsThem++;
+    st.sets.push({no:cur.no,us:cur.us,them:cur.them,winner:cur.winner});
+    st.lastSetWinner = cur.winner;
+  }
+  function needed(){ return Math.ceil(S.cfg.setsMax/2); }
+
+  for(var i=0;i<S.events.length;i++){
+    var e = S.events[i];
+
+    if(e.k==='set'){
+      if(!cur.done && (cur.us||cur.them)) closeSet();
+      var sOrd = (Array.isArray(e.order) && e.order.length===6) ? e.order : startOrder;
+      libRules = currentLibRules(e);
+      cur = { no:(st.sets.length+1), us:0, them:0, order:sOrd.slice(), serve:cleanTeam(e.serve), done:false, winner:null, points:0, toUsed:{us:0,them:0}, justSwitched:false };
+      st.toOpen = null;
+      st.order = cur.order.slice(); st.rot = 0; st.serve = cur.serve; st.liberoFor = null;
+      libSync(st, libRules);
+      st.rows.push({k:'set', setNo:cur.no, t:e.t, idx:i, serve:cur.serve, auto1:!!e.auto1,
+                    setsUs:st.setsUs, setsThem:st.setsThem, ourSide:sideAt(cur.no,0,0)});
+      continue;
+    }
+
+    if(e.k==='to'){            // debut de temps mort
+      if(!st.toOpen){
+        var toTeam = cleanTeam(e.team);
+        st.toOpen = { team:toTeam, t:e.t };
+        cur.toUsed[toTeam] = (cur.toUsed[toTeam]||0) + 1;
+        st.rows.push({k:'to', t:e.t, team:toTeam, setNo:cur.no, us:cur.us, them:cur.them,
+                      setsUs:st.setsUs, setsThem:st.setsThem, serveAfter:st.serve,
+                      ourSide:sideAt(cur.no,cur.us,cur.them), nth:cur.toUsed[toTeam], idx:i});
+      }
+      continue;
+    }
+    if(e.k==='toe'){           // fin de temps mort
+      if(st.toOpen){
+        st.rows.push({k:'toe', t:e.t, team:st.toOpen.team, setNo:cur.no, us:cur.us, them:cur.them,
+                      setsUs:st.setsUs, setsThem:st.setsThem, serveAfter:st.serve,
+                      ourSide:sideAt(cur.no,cur.us,cur.them),
+                      dur:Math.max(0,(e.t-st.toOpen.t)/1000), idx:i});
+        st.toOpen = null;
+      }
+      continue;
+    }
+
+    if(e.k==='sub'){
+      // Si l'on remplace le central actuellement couvert par le libero (ou si un
+      // ancien match avait remplace le libero lui-meme), on remet d'abord le
+      // central a sa place avant d'appliquer le changement, puis on resynchronise
+      // le libero : impossible ainsi d'orpheliner le central couvert.
+      if(st.liberoFor!=null && (e.out===st.liberoFor || e.out===libRules.lib)){
+        var lk = (libRules.lib!=null) ? st.order.indexOf(libRules.lib) : -1;
+        if(lk>=0){
+          if(e.out===libRules.lib){
+            st.order[lk] = e.in;
+            var ckl = cur.order.indexOf(st.liberoFor);
+            if(ckl>=0) cur.order[ckl] = e.in;
+            st.liberoFor = null;
+          } else {
+            st.order[lk] = st.liberoFor;
+            st.liberoFor = null;
+          }
+        }
+      }
+      var k = st.order.indexOf(e.out);
+      if(k>=0) st.order[k] = e.in;
+      var ci = cur.order.indexOf(e.out);
+      if(ci>=0) cur.order[ci] = e.in;
+      var subLib = libSync(st, libRules);
+      st.rows.push({k:'sub', t:e.t, out:e.out, in:e.in, setNo:cur.no,
+                    us:cur.us, them:cur.them, setsUs:st.setsUs, setsThem:st.setsThem,
+                    ourSide:sideAt(cur.no,cur.us,cur.them), lib:subLib, idx:i});
+      continue;
+    }
+
+    if(e.k==='hl'){            // moment fort : un simple marqueur de temps
+      st.rows.push({k:'hl', t:e.t, setNo:cur.no, us:cur.us, them:cur.them,
+                    setsUs:st.setsUs, setsThem:st.setsThem,
+                    ourSide:sideAt(cur.no,cur.us,cur.them), nth:(++hlSeen), idx:i});
+      continue;
+    }
+
+    // --- point ---
+    if(cur.done) continue;          // set clos : on attend un evenement 'set'
+    var ptTeam = cleanTeam(e.team);
+    var served = st.serve;
+    // La rotation et la compo dans lesquelles le rally s'est joue : st.rot change
+    // juste apres en cas de side-out, donc on les capture avant de toucher a l'etat.
+    var rotPlayed = st.rot;
+    var lineupPlayed = positionsFrom(st.order, st.rot);
+    var p1Played = (st.order.length===6) ? lineupPlayed[0] : null;
+    // Si le libero occupe P1, la rotation reste celle du central qu'il couvre :
+    // sinon le meme tour de rotation changerait d'etiquette d'un point a l'autre.
+    if(p1Played!=null && p1Played===libRules.lib && st.liberoFor!=null) p1Played = st.liberoFor;
+    var had8 = (cur.no>=S.cfg.tieAt) && (cur.us>=8 || cur.them>=8);
+    if(ptTeam==='us'){
+      cur.us++;
+      if(served==='them'){ st.rot = (st.rot+1)%6; }   // side-out -> rotation
+      st.serve='us';
+    } else {
+      cur.them++;
+      st.serve='them';
+    }
+    cur.points++;
+    var now8 = (cur.no>=S.cfg.tieAt) && (cur.us>=8 || cur.them>=8);
+    cur.justSwitched = (!had8 && now8);
+    var libChange = libSync(st, libRules);
+
+    var tg = target(cur.no);
+    var willClose = (cur.us>=tg||cur.them>=tg) && Math.abs(cur.us-cur.them)>=2;
+    if(willClose){ closeSet(); }
+
+    st.rows.push({
+      k:'pt', idx:i, t:e.t, team:ptTeam, type:String(e.type||'other'), pid:e.pid||null,
+      setNo:cur.no, us:cur.us, them:cur.them,
+      setsUs:st.setsUs, setsThem:st.setsThem, setClosed:willClose,
+      served:served, serveAfter:st.serve,
+      rot:st.rot, lineup:positionsFrom(st.order, st.rot), lineupPlayed:lineupPlayed,
+      rotPlayed:rotPlayed, p1Played:p1Played,
+      lib:libChange, liberoFor:st.liberoFor,
+      ourSide:sideAt(cur.no, cur.us, cur.them), sideSwitch:cur.justSwitched,
+      n:cur.points
+    });
+  }
+
+  st.setNo = cur.no;
+  st.us = cur.us; st.them = cur.them;
+  st.setOver = cur.done;
+  st.matchOver = st.setsUs>=needed() || st.setsThem>=needed();
+  st.positions = positionsFrom(st.order, st.rot);
+  st.curSet = cur;
+  st.libRules = libRules;
+  st.toUsed = cur.toUsed;
+  st.toLeft = { us: Math.max(0, S.cfg.toPerSet - (cur.toUsed.us||0)),
+                them: Math.max(0, S.cfg.toPerSet - (cur.toUsed.them||0)) };
+  st.side = sideAt(cur.no, cur.us, cur.them);
+  st.usLeft = (st.side === 'left');
+  /* set decisif : alerte visuelle au moment exact du basculement a 8 points */
+  st.switchAt8 = !!cur.justSwitched;
+  st.hlCount = hlSeen;
+  return st;
+}
+
+/* positions[0] = P1 (serveur), positions[1] = P2 ... rotation horaire */
+function positionsFrom(order, rot){
+  var out=[];
+  for(var i=0;i<6;i++) out.push(order[(i+rot)%6]);
+  return out;
+}
+
+/* ---------------------------------------------------------
+   TEMPS / TIMECODES
+   --------------------------------------------------------- */
+function baseT(){
+  if(S.video.t0) return S.video.t0;
+  for(var i=0;i<S.events.length;i++) if(S.events[i].t) return S.events[i].t;
+  return Date.now();
+}
+function secOf(t){ return Math.max(0, (t - baseT())/1000 + (Number(S.video.offset)||0)); }
+function fmtTimeParts(sec, sep){
+  var totalMs = Math.max(0, Math.round((isFinite(sec) ? sec : 0) * 1000));
+  var ms = totalMs % 1000;
+  var totalSec = Math.floor(totalMs / 1000);
+  var s = totalSec % 60, m = Math.floor(totalSec / 60) % 60, h = Math.floor(totalSec / 3600);
+  function p(n,l){ n=String(n); while(n.length<(l||2)) n='0'+n; return n; }
+  return p(h)+':'+p(m)+':'+p(s)+sep+p(ms,3);
+}
+function tc(sec){ return fmtTimeParts(sec, '.'); }
+function tcShort(sec){
+  var s=Math.floor(sec); if(!isFinite(s)||s<0) s=0;
+  if(s>359999) return '99:59+';            // garde-fou d'affichage
+  var m=Math.floor(s/60); s=s%60;
+  if(m>99){ var hh=Math.floor(m/60); return hh+'h'+((m%60)<10?'0':'')+(m%60); }
+  return (m<10?'0':'')+m+':'+(s<10?'0':'')+s;
+}
+/* horodatage local lisible avec decalage UTC : 2026-12-12T01:19:04.120+01:00 */
+function isoLocal(ms){
+  var d = new Date(ms);
+  function p(n,l){ n=String(Math.abs(n)); while(n.length<(l||2)) n='0'+n; return n; }
+  var off = -d.getTimezoneOffset(), sg = off>=0?'+':'-';
+  return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+
+         p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds())+'.'+p(d.getMilliseconds(),3)+
+         sg+p(Math.floor(Math.abs(off)/60))+':'+p(Math.abs(off)%60);
+}
+function srtTime(sec){ return fmtTimeParts(sec, ','); }
+
+/* ---------------------------------------------------------
+   ACTIONS
+   --------------------------------------------------------- */
+function push(ev){
+  if(!ev.t) ev.t = Date.now();
+  // Fige la compo, le serveur et les regles libero du set 1 des le 1er
+  // evenement du match pour que les modifications suivantes en Config ne
+  // s'appliquent qu'aux sets suivants.
+  if(S.events.length===0 && ev.k!=='set'){
+    S.events.push(makeSetEvent(ev.t, S.cfg.firstServe, true));
+  }
+  S.events.push(ev);
+  save();
+  render();
+}
+
+var lastPtAt = 0;
+function scorePoint(type, pid, tOverride){
+  var d = derive();
+  if(d.setOver || d.matchOver) return;
+  if(type==='ace' && pid && !canAce(d, pid)){   // filet de securite si la feuille n'est plus a jour
+    toast('Ce joueur n\'est pas au service');
+    return;
+  }
+  lastPtAt = Date.now();
+  var team = PT_TYPES[type] ? PT_TYPES[type].team : 'us';
+  push({k:'pt', t:tOverride||lastPtAt, team:team, type:type, pid:pid||null});
+  buzz(team==='us'?18:10);
+}
+/* Un marqueur libre : il sert a retrouver l'action dans la video, qu'elle
+   ait donne un point ou non. */
+function addHL(){
+  var d = derive();
+  if(d.matchOver) return;
+  push({k:'hl'});
+  buzz(35);
+  toast('Moment fort n\u00B0'+(d.hlCount+1)+' \u2014 '+tcShort(secOf(Date.now())));
+}
+function startTO(team){
+  var d = derive();
+  if(d.toOpen || d.setOver || d.matchOver) return;
+  if(d.toLeft[team] <= 0) return;
+  push({k:'to', team:team});
+  buzz(40);
+}
+function endTO(){
+  var d = derive();
+  if(!d.toOpen) return;
+  push({k:'toe'});
+  buzz(20);
+}
+function undo(){
+  if(!S.events.length) return;
+  S.events.pop();
+  if(S.events.length===1 && S.events[0].k==='set' && S.events[0].auto1){
+    S.events.pop();
+  }
+  save(); render(); buzz(8); toast('Annule');
+}
+/* Le service alterne a chaque set, independamment du vainqueur :
+   set impair = equipe qui servait au set 1, set pair = l'autre.
+   Le set decisif fait l'objet d'un nouveau tirage au sort : on garde
+   l'alternance par defaut et le bouton Inverser permet de corriger. */
+function other(t){ return t==='us' ? 'them' : 'us'; }
+function serveForSet(no){
+  return (no % 2 === 1) ? S.cfg.firstServe : other(S.cfg.firstServe);
+}
+function nextSet(){
+  var d = derive();
+  var serve = S.pendingServe || serveForSet(d.sets.length+1);
+  S.pendingServe = null;
+  push(makeSetEvent(Date.now(), serve, false));
+  toast('Set '+(d.sets.length+1)+' — service '+(serve==='us'?teamName():oppName()));
+}
+function syncVideoNow(){
+  if(S.video.t0){
+    S.video.prevT0 = S.video.t0;
+    S.video.prevOffset = Number(S.video.offset)||0;
+  }
+  S.video.t0 = Date.now();
+  S.video.offset = 0;
+  save(); render(); buzz(30);
+  toast('Top video pose — 00:00');
+}
+function syncVideo(){
+  if(S.video.t0){
+    S.sheet = sheetSync;
+    render();
+    return;
+  }
+  syncVideoNow();
+}
+function buzz(ms){
+  try{
+    if(NATIVE && window.Android.vibrate){ window.Android.vibrate(ms); return; }
+    if(navigator.vibrate) navigator.vibrate(ms);
+  }catch(e){}
+}
+var toastTimer=null;
+function toast(msg){
+  var old=document.querySelector('.toast'); if(old) old.remove();
+  var el=document.createElement('div'); el.className='toast'; el.textContent=msg;
+  document.body.appendChild(el);
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){ if(el.parentNode) el.remove(); }, 1600);
+}
+
+/* =========================================================
+   RENDU
+   ========================================================= */
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+var app = document.getElementById('app');
+
+function render(){
+  var d = derive();
+  if(starters().length < 6 && S.view==='match') S.view='config';
+  // L'ecran ne reste allume que la ou c'est utile : pendant le match.
+  if(NATIVE){
+    try{ window.Android.keepAwake(S.view==='match'); }catch(e){}
+    try{ if(window.Android.setCanGoBack) window.Android.setCanGoBack(!(S.view==='history' && !S.sheet)); }catch(e){}
+  }
+  var html = '';
+  if(S.view==='match')    html = viewMatch(d);
+  if(S.view==='config')   html = viewConfig(d);
+  if(S.view==='history')  html = viewHistory(d);
+  if(S.view==='timeline') html = viewTimeline(d);
+  if(S.view==='export')   html = viewExport(d);
+  if(S.sheet)             html += S.sheet(d);
+  app.innerHTML = html;
+}
+
+/* ---------- vue MATCH ---------- */
+function viewMatch(d){
+  var h = '';
+  h += '<div class="top">';
+  h +=   '<button class="iconbtn" data-a="view" data-v="config">⚙️</button>';
+  h +=   '<div><div class="setbadge">Set '+d.setNo+' · '+target(d.setNo)+' pts</div>';
+  h +=   '<div class="clock'+(S.video.t0?' live':'')+'" id="clk">'+(S.video.t0?'\u{1F534} '+tcShort(secOf(Date.now())):'\u{1F4F9} pas de sync')+'</div></div>';
+  h +=   '<div class="sp"></div>';
+  h +=   '<button class="iconbtn" data-a="view" data-v="history">\u{1F5C2}</button>';
+  h +=   '<button class="iconbtn" data-a="view" data-v="timeline">\u{1F4DC}</button>';
+  h +=   '<button class="iconbtn" data-a="view" data-v="export">\u{1F4E4}</button>';
+  h += '</div>';
+
+  function dots(team){
+    var o=''; for(var i=0;i<S.cfg.toPerSet;i++) o += '<i class="'+(i<d.toLeft[team]?'on':'')+'"></i>';
+    return '<span class="toleft" title="temps morts restants">'+o+'</span>';
+  }
+  var tUs = teamName(), tOpp = oppName();
+  var boxUs = '<div class="sbox us"><div class="sname">'+(d.serve==='us'?'<i class="servedot"></i>':'')+esc(tUs)+dots('us')+'</div>'
+            + '<div class="sval mono">'+d.us+'</div>'
+            + '<div class="sets">sets '+d.setsUs+'<span class="sideflag">'+(d.usLeft?'GAUCHE':'DROITE')+'</span></div></div>';
+  var boxThem = '<div class="sbox them"><div class="sname">'+(d.serve==='them'?'<i class="servedot"></i>':'')+esc(tOpp)+dots('them')+'</div>'
+            + '<div class="sval mono">'+d.them+'</div>'
+            + '<div class="sets">sets '+d.setsThem+'<span class="sideflag">'+(d.usLeft?'DROITE':'GAUCHE')+'</span></div></div>';
+  h += '<div class="score">' + (d.usLeft ? boxUs+boxThem : boxThem+boxUs) + '</div>';
+
+  if(d.matchOver){
+    h += '<div class="banner"><b>Match termine</b><small>'+esc(tUs)+' '+d.setsUs+' – '+d.setsThem+' '+esc(tOpp)+'</small>';
+    h += '<button class="sharebtn" style="margin-bottom:9px" data-a="share1" data-f="json">\u{1F4E4} Partager le JSON (scorebug)</button>';
+    h += '<button class="go" data-a="view" data-v="export">Voir tous les exports</button></div>';
+  } else if(d.setOver){
+    var w = d.sets[d.sets.length-1];
+    var nextNo = d.sets.length+1;
+    var nextServe = S.pendingServe || serveForSet(nextNo);
+    var p1 = startingOrder()[0];
+    h += '<div class="banner"><b>Set '+w.no+' termine — '+(w.winner==='us'?esc(tUs):esc(tOpp))+'</b>';
+    h += '<small>'+w.us+' – '+w.them+'</small>';
+    h += '<div style="background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:10px;margin:0 0 11px;font-size:13px">';
+    h +=   '<div style="color:var(--dim)">Set '+nextNo+' — service</div>';
+    h +=   '<div style="font-weight:800;font-size:16px;margin:3px 0 1px;color:'+(nextServe==='us'?'var(--us)':'var(--them)')+'">'+(nextServe==='us'?esc(tUs):esc(tOpp))+'</div>';
+    h +=   '<div style="color:var(--dim2);font-size:12px">'+(nextServe==='us'&&p1?('au service : #'+esc(pl(p1).num)+' '+esc(pl(p1).name)):('notre P1 : #'+esc(pl(p1).num)+' '+esc(pl(p1).name)))+'</div>';
+    h +=   '<div style="color:var(--accent);font-size:12px;margin-top:6px">Changement de cote : '+esc(tUs)+' passe a '+(sideForSet(nextNo)==='left'?'gauche':'droite')+'.</div>';
+    if(nextNo>=S.cfg.tieAt) h += '<div style="color:var(--warn);font-size:12px;margin-top:4px">Set decisif : nouveau tirage au sort pour le service, et changement de cote a 8 points.</div>';
+    h +=   '<button class="minibtn" style="margin-top:9px;width:100%" data-a="flipserve">⇄ Inverser le service</button>';
+    h += '</div>';
+    h += '<button class="go" data-a="nextset">Demarrer le set '+nextNo+'</button></div>';
+  }
+
+  if(d.toOpen){
+    var el = Math.floor((Date.now()-d.toOpen.t)/1000);
+    h += '<div class="tobar"><div class="lbl">Temps mort</div>';
+    h += '<div class="who">'+(d.toOpen.team==='us'?esc(tUs):esc(tOpp))+'</div>';
+    h += '<div class="cd'+(el>S.cfg.toSec?' over':'')+'" id="tocd">'+tcShort(el)+'</div>';
+    h += '<button class="go" data-a="endto">Reprendre le jeu</button></div>';
+  } else if(d.switchAt8 && !d.setOver && !d.matchOver){
+    h += '<div class="switch8">⇄ Set decisif (8 pts) : changement de cote — '+esc(tUs)+' passe a '+(d.usLeft?'gauche':'droite')+'</div>';
+  }
+
+  // terrain
+  h += '<div class="court-wrap"><div class="net"><span>filet</span></div><div class="court">';
+  var layout = [3,2,1,4,5,0];  // P4 P3 P2 / P5 P6 P1
+  var labels = ['P4','P3','P2','P5','P6','P1'];
+  for(var i=0;i<6;i++){
+    var pos = layout[i], id = d.positions[pos], p = pl(id), isSrv = (pos===0);
+    var dis = (d.setOver||d.matchOver||d.toOpen) ? ' disabled' : '';
+    h += '<button class="slot'+(isSrv?' server':'')+'" data-a="who" data-id="'+id+'"'+dis+'>';
+    h +=   '<span class="pos">'+labels[i]+'</span>';
+    h +=   (isSrv?'<span class="srv">\u{1F3D0}</span>':'');
+    h +=   '<span class="num mono">'+esc(p.num)+'</span>';
+    h +=   '<span class="nm">'+esc(p.name)+'</span>';
+    if(p.role) h += '<span class="rl '+posteCls(p.role)+'">'+poste(p.role).ab+'</span>';
+    h += '</button>';
+  }
+  h += '</div></div>';
+
+  // actions
+  var dis = (d.setOver||d.matchOver||d.toOpen) ? ' disabled' : '';
+  var endDis = (d.setOver||d.matchOver) ? ' disabled' : '';
+  var noTO = (d.toLeft.us<=0 && d.toLeft.them<=0) || d.setOver || d.matchOver;
+  h += '<div class="actions">';
+  h +=   '<button class="big us" data-a="pt" data-t="opp_error"'+dis+'>❌ Faute adverse<span class="sub">+1 '+esc(tUs)+'</span></button>';
+  h +=   '<button class="big them" data-a="them"'+dis+'>⬇️ Point adverse<span class="sub">+1 '+esc(tOpp)+'</span></button>';
+  var le = lastEvent(d);
+  if(le){
+    h += '<div class="lastev '+le.cls+'"><span class="ic">'+le.ico+'</span>';
+    h +=   '<span class="tx">'+le.txt+(le.sub?'<small>'+le.sub+'</small>':'')+'</span>';
+    h +=   '<span class="sc"><span class="a">'+le.us+'</span>\u2013<span class="b">'+le.them+'</span></span></div>';
+  } else {
+    h += '<div class="lastev none"><span>Aucun evenement enregistre</span></div>';
+  }
+  h +=   '<div class="row">';
+  h +=     '<button class="minibtn'+(S.events.length?'':' off')+'" data-a="undo">\u21B6 Annuler</button>';
+  h +=     '<button class="minibtn'+((d.setOver||d.matchOver)?' off':'')+'" data-a="hl"'+endDis+'>\u2B50 Moment</button>';
+  h +=     '<button class="minibtn'+(noTO?' off':'')+'" data-a="tosheet"'+(noTO?' disabled':'')+'>\u23F1 TM</button>';
+  h +=   '</div>';
+  h +=   '<div class="row">';
+  h +=     '<button class="minibtn'+((d.setOver||d.matchOver)?' off':'')+'" data-a="subsheet"'+endDis+'>⇄ Rempl.</button>';
+  h +=     '<button class="minibtn" data-a="sync">'+(S.video.t0?'\u{1F504} Re-sync':'\u{1F4F9} Top video')+'</button>';
+  h +=   '</div>';
+  h += '</div>';
+  return '<div class="view">'+h+'</div>';
+}
+
+/* Ce que l'on vient d'enregistrer, en une ligne. */
+function lastEvent(d){
+  if(!d.rows.length) return null;
+  var r = d.rows[d.rows.length-1];
+  if(r.k==='pt'){
+    var who = r.pid ? ('#'+esc(pl(r.pid).num)+' '+esc(pl(r.pid).name))
+                    : (r.team==='us' ? esc(teamName()) : esc(oppName()));
+    var tCls = (r.team==='them') ? 'them' : 'us';
+    return { cls:tCls, ico:(PT_TYPES[r.type]?PT_TYPES[r.type].ico:''),
+             txt:who, sub:(PT_TYPES[r.type]?esc(PT_TYPES[r.type].label):esc(r.type)),
+             us:r.us, them:r.them };
+  }
+  if(r.k==='hl')  return { cls:'other', ico:'\u2B50', txt:'Moment fort', sub:'marqueur '+Number(r.nth)+' \u00B7 '+esc(tcShort(secOf(r.t))), us:r.us, them:r.them };
+  if(r.k==='to')  return { cls:'other', ico:'\u23F1', txt:'Temps mort', sub:(r.team==='us'?esc(teamName()):esc(oppName())), us:r.us, them:r.them };
+  if(r.k==='toe') return { cls:'other', ico:'\u25B6', txt:'Reprise du jeu', sub:Math.round(r.dur)+' s', us:r.us, them:r.them };
+  if(r.k==='sub') return { cls:'other', ico:'\u21C4', txt:'Remplacement', sub:'#'+esc(pl(r.out).num)+' sort, #'+esc(pl(r.in).num)+' entre', us:r.us, them:r.them };
+  if(r.k==='set') return { cls:'other', ico:'\u25B6', txt:'Debut du set '+Number(r.setNo), sub:'', us:0, them:0 };
+  return null;
+}
+
+/* ---------- feuilles (sheets) ---------- */
+/* Un ace, c'est un service gagnant : seul le joueur en P1 peut en marquer un,
+   et seulement si c'est nous qui servions pendant le rally. */
+function canAce(d, id){
+  return d.serve==='us' && d.positions.length===6 && d.positions[0]===id;
+}
+
+function sheetWho(id){
+  var p = pl(id);
+  return function(d){
+    var h = '<div class="scrim" data-a="close"><div class="sheet" data-stop="1">';
+    var rlc = p.role==='L'?'accent':(p.role==='C'?'warn':(p.role==='P'?'us':(p.role==='PO'?'pointu':'dim')));
+    var rl = p.role ? ' <span style="font-size:13px;font-weight:600;color:var(--'+rlc+')">'+esc(poste(p.role).full)+'</span>' : '';
+    h += '<h3>#'+esc(p.num)+' '+esc(p.name)+rl+'</h3><p class="hint">Comment le point a-t-il ete marque ?</p>';
+    var ace = canAce(d, id);
+    var opts = p.role==='L' ? ['attack','other']
+             : (ace ? ['attack','block','ace','other'] : ['attack','block','other']);
+    opts.forEach(function(k){
+      h += '<button class="opt" data-a="pt" data-t="'+k+'" data-id="'+id+'"><span class="ico">'+PT_TYPES[k].ico+'</span><span>'+PT_TYPES[k].label+'</span></button>';
+    });
+    if(!ace && p.role!=='L'){
+      var srv = (d.positions.length===6) ? pl(d.positions[0]) : null;
+      h += '<p class="hint" style="margin:2px 0 10px">'+
+           (d.serve==='us'
+             ? ('Ace non propose : le service est a #'+esc(srv?srv.num:'?')+(srv&&srv.name?' '+esc(srv.name):'')+'.')
+             : 'Ace non propose : nous sommes en reception.')+
+           '</p>';
+    }
+    h += '<button class="opt cancel" data-a="close">Annuler</button>';
+    return h+'</div></div>';
+  };
+}
+function sheetThem(){
+  var h = '<div class="scrim" data-a="close"><div class="sheet" data-stop="1">';
+  h += '<h3>Point pour '+esc(oppName())+'</h3><p class="hint">Facultatif : precise la cause (sinon « point adverse »).</p>';
+  h += '<button class="opt" data-a="pt" data-t="opp_point"><span class="ico">⬇️</span><span>Point adverse<span class="d">attaque / ace / bloc d\'eux</span></span></button>';
+  h += '<button class="opt" data-a="pt" data-t="our_error"><span class="ico">\u{1F6AB}</span><span>Notre faute<span class="d">faute directe de mon equipe</span></span></button>';
+  h += '<button class="opt cancel" data-a="close">Annuler</button>';
+  return h+'</div></div>';
+}
+function sheetTO(d){
+  var h = '<div class="scrim" data-a="close"><div class="sheet" data-stop="1">';
+  h += '<h3>Temps mort</h3><p class="hint">Le chrono demarre tout de suite ; le debut et la fin sont horodates dans les exports.</p>';
+  [['us',teamName()],['them',oppName()]].forEach(function(e){
+    var left = d.toLeft[e[0]], off = left<=0;
+    h += '<button class="opt'+(off?'':'')+'" data-a="startto" data-t="'+e[0]+'"'+(off?' disabled style="opacity:.4"':'')+'>';
+    h += '<span class="ico">\u23F1</span><span>'+esc(e[1])+'<span class="d">'+(off?'plus de temps mort sur ce set':left+' restant'+(left>1?'s':'')+' sur ce set')+'</span></span></button>';
+  });
+  h += '<button class="opt cancel" data-a="close">Annuler</button>';
+  return h+'</div></div>';
+}
+function sheetReset(d){
+  var np = d.rows.filter(function(r){ return r.k==='pt'; }).length;
+  var h = '<div class="scrim" data-a="close"><div class="sheet" data-stop="1">';
+  h += '<h3>Effacer les points ?</h3>';
+  h += '<p class="hint">'+np+' point'+(np>1?'s':'')+' et le top video seront effaces. Joueurs, roles et noms d\'equipe sont conserves.</p>';
+  if(np>0) h += '<p class="hint" style="color:var(--warn);margin:-6px 0 14px">Pense a exporter avant si tu veux garder la chronologie.</p>';
+  h += '<button class="opt bad" data-a="resetgo"><span class="ico">\u{1F5D1}</span><span>Effacer et repartir a 0-0</span></button>';
+  if(np>0) h += '<button class="opt" data-a="view" data-v="export"><span class="ico">\u{1F4E4}</span><span>Exporter d\'abord</span></button>';
+  h += '<button class="opt cancel" data-a="close">Annuler</button>';
+  return h+'</div></div>';
+}
+function sheetSync(){
+  var curTime = S.video.t0 ? new Date(S.video.t0).toLocaleTimeString('fr-FR') : '';
+  var elapsed = S.video.t0 ? tcShort(Math.max(0, (Date.now()-S.video.t0)/1000)) : '00:00';
+  var h = '<div class="scrim" data-a="close"><div class="sheet" data-stop="1">';
+  h += '<h3>Top video deja actif</h3>';
+  h += '<p class="hint">Pose a <b>'+esc(curTime)+'</b> (ecoule : <span class="mono">'+esc(elapsed)+'</span>).<br>Poser un nouveau top remplacera la reference horaire du match (l\'ancien top restera restaurable).</p>';
+  h += '<button class="opt bad" data-a="syncgo"><span class="ico">\u{1F504}</span><span>Poser un nouveau Top video maintenant<span class="d">remet le chrono video a 00:00</span></span></button>';
+  if(S.video.prevT0){
+    var prevTime = new Date(S.video.prevT0).toLocaleTimeString('fr-FR');
+    h += '<button class="opt" data-a="syncprev"><span class="ico">\u21B6</span><span>Restaurer le Top precedent ('+esc(prevTime)+')</span></button>';
+  }
+  h += '<button class="opt" data-a="syncclear"><span class="ico">\u{1F5D1}</span><span>Effacer le Top video<span class="d">revenir au calage sur le 1er point</span></span></button>';
+  h += '<button class="opt cancel" data-a="close">Conserver le Top actuel</button>';
+  return h+'</div></div>';
+}
+function sheetSub(d){
+  var onField = d.positions;
+  // le central couvert par le libero n'est pas "sur le banc" : il revient tout seul.
+  // On le propose quand meme a la sortie, pour pouvoir le remplacer pour de bon.
+  var bench = S.cfg.players.filter(function(p){ return onField.indexOf(p.id)<0 && p.id!==d.liberoFor; });
+  var autoLibId = (d.liberoFor!=null && d.libRules && d.libRules.auto) ? d.libRules.lib : null;
+  var h = '<div class="scrim" data-a="close"><div class="sheet" data-stop="1">';
+  h += '<h3>Remplacement</h3>';
+  if(!bench.length){ h += '<p class="hint">Aucun joueur sur le banc. Ajoute des joueurs dans la config.</p>'; }
+  else if(S.subOut==null){
+    h += '<p class="hint">1/2 — qui sort ?</p>';
+    onField.forEach(function(id,i){
+      var p=pl(id), lb=['P1','P2','P3','P4','P5','P6'][i];
+      var lockLib = (autoLibId!=null && id===autoLibId);
+      h += '<button class="opt" data-a="subout" data-id="'+id+'"'+(lockLib?' disabled style="opacity:.45"':'')+'>';
+      h += '<span class="ico">'+lb+'</span><span>#'+esc(p.num)+' '+esc(p.name);
+      h += '<span class="d">'+esc(poste(p.role).full)+(lockLib?' \u2014 gere automatiquement (remplace #'+esc(pl(d.liberoFor).num)+' ci-dessous)':'')+'</span></span></button>';
+    });
+    if(d.liberoFor!=null){
+      var cv = pl(d.liberoFor);
+      h += '<button class="opt" data-a="subout" data-id="'+cv.id+'"><span class="ico">\u21A9</span><span>#'+esc(cv.num)+' '+esc(cv.name);
+      h += '<span class="d">'+esc(poste(cv.role).full)+' \u00B7 couvert par le libero, reviendra en zone avant</span></span></button>';
+    }
+  } else {
+    var po = pl(S.subOut);
+    h += '<p class="hint">2/2 — qui entre pour #'+esc(po.num)+' '+esc(po.name)+' ?</p>';
+    h += '<p class="hint" style="margin:-8px 0 12px">Poste indicatif : tu peux faire entrer n\'importe qui a n\'importe quelle place.</p>';
+    bench.forEach(function(p){
+      var same = p.role && p.role===po.role;
+      h += '<button class="opt" data-a="subin" data-id="'+p.id+'"><span class="ico">\u{1F501}</span><span>#'+esc(p.num)+' '+esc(p.name);
+      h += '<span class="d">'+esc(poste(p.role).full)+(same?' \u00B7 meme poste':'')+'</span></span></button>';
+    });
+    h += '<button class="opt cancel" data-a="subback">\u2190 Changer le joueur sortant</button>';
+  }
+  h += '<button class="opt cancel" data-a="close">Annuler</button>';
+  return h+'</div></div>';
+}
+
+/* ---------- vue HISTORIQUE ---------- */
+function fmtDate(ms){
+  try{
+    var d=new Date(ms);
+    return d.toLocaleDateString('fr-FR',{weekday:'short',day:'2-digit',month:'short'})+
+           ' \u00B7 '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+  }catch(e){ return ''; }
+}
+function viewHistory(d){
+  var list = Store.list();
+  var h = '<div class="top"><button class="iconbtn" data-a="view" data-v="match">\u2715</button><div class="sp"></div>';
+  h += '<div class="setbadge">Mes matchs</div><div class="sp"></div><div style="width:42px"></div></div>';
+  h += '<div class="scroll">';
+
+  h += '<div class="hbar"><button class="new" data-a="newmatch">+ Nouveau match</button>'
+     + '<button data-a="pickjson" style="background:var(--panel2);border:1px solid var(--line);flex:0 0 auto;padding:15px 16px">\u{1F4C2} Importer</button></div>';
+
+  if(!list.length){
+    h += '<div class="empty">Aucun match enregistre pour l\'instant.<br>Le match en cours apparaitra ici des le premier point.</div>';
+    return '<div class="view">'+h+'</div></div>';
+  }
+
+  list.forEach(function(m){
+    var isCur = (m.id===S.id);
+    var fini = m.done;
+    var vide = !m.points;
+    h += '<div class="mcard'+(isCur?' cur':'')+'">';
+    h += '<div class="l1"><span class="dt">'+esc(fmtDate(m.createdAt||m.updatedAt))+'</span>';
+    h += '<span class="tag'+(isCur?' cur':(fini||vide?'':' live'))+'">'+(isCur?'en cours':(fini?'termine':(vide?'pas commence':'interrompu')))+'</span></div>';
+    h += '<div class="vs">'+esc(m.team||'Mon equipe')+' <b>'+(m.setsUs||0)+'\u2013'+(m.setsThem||0)+'</b> '+esc(m.opp||'Adverse')+'</div>';
+    var sub = vide ? 'configure, aucun point joue'
+            : (fini ? ('match termine \u00B7 '+m.points+' points')
+                    : ('set '+(m.setNo||1)+' \u00B7 '+(m.us||0)+'\u2013'+(m.them||0)+' \u00B7 '+m.points+' points'));
+    h += '<div class="sub">'+sub+(m.label? ' \u00B7 '+esc(m.label) : '')+'</div>';
+    h += '<div class="acts">';
+    if(!isCur) h += '<button class="open" data-a="openmatch" data-id="'+esc(m.id)+'">Ouvrir</button>';
+    else       h += '<button class="open" data-a="view" data-v="match">Reprendre</button>';
+    h += '<button data-a="sharematch" data-id="'+esc(m.id)+'">Partager</button>';
+    h += '<button class="del" data-a="delmatch" data-id="'+esc(m.id)+'">Supprimer</button>';
+    h += '</div></div>';
+  });
+
+  h += '<p class="hint" style="margin:14px 0 0">'+list.length+' match'+(list.length>1?'s':'')+' sur l\'appareil'+
+       (NATIVE?' \u00B7 rien n\'est envoye ailleurs sans ton action':'')+'.</p>';
+  h += '</div>';
+  return '<div class="view">'+h+'</div>';
+}
+
+function sheetDelMatch(id){
+  return function(){
+    var m = Store.list().filter(function(x){return x.id===id;})[0] || {};
+    var h = '<div class="scrim" data-a="close"><div class="sheet" data-stop="1">';
+    h += '<h3>Supprimer ce match ?</h3>';
+    h += '<p class="hint">'+esc(m.team||'')+' '+(m.setsUs||0)+'\u2013'+(m.setsThem||0)+' '+esc(m.opp||'')+
+         ' \u00B7 '+(m.points||0)+' points. Definitif.</p>';
+    h += '<button class="opt bad" data-a="delmatchgo" data-id="'+esc(id)+'"><span class="ico">\u{1F5D1}</span><span>Supprimer definitivement</span></button>';
+    h += '<button class="opt" data-a="sharematch" data-id="'+esc(id)+'"><span class="ico">\u{1F4E4}</span><span>Exporter d\'abord</span></button>';
+    h += '<button class="opt cancel" data-a="close">Annuler</button>';
+    return h+'</div></div>';
+  };
+}
+
+/* ---------- vue CONFIG ---------- */
+function viewConfig(d){
+  var started = S.events.length>0;
+  var six = starters().map(function(p){return p.id;});
+  var backView = (six.length<6) ? 'history' : 'match';
+  var h = '<div class="top"><button class="iconbtn" data-a="view" data-v="'+backView+'">✕</button><div class="sp"></div><div class="setbadge">Configuration</div><div class="sp"></div><div style="width:42px"></div></div>';
+  h += '<div class="scroll">';
+
+  h += '<div class="card"><h4>Equipes</h4>';
+  h += '<div class="fld"><label>Mon equipe</label><input id="f-team" value="'+esc(S.cfg.team)+'" data-a="cfg" data-k="team" placeholder="Mon equipe"></div>';
+  h += '<div class="fld"><label>Adversaire</label><input id="f-opp" value="'+esc(S.cfg.opp)+'" data-a="cfg" data-k="opp" placeholder="Adverse"></div>';
+  h += '<div class="fld" style="margin-bottom:0"><label>Nom du match (facultatif)</label><input value="'+esc(S.meta.label||'')+'" data-a="label" placeholder="J12, coupe, amical\u2026"></div>';
+  h += '</div>';
+
+  var sOrder = startingOrder();
+  h += '<div class="card"><h4>Joueurs — ordre de rotation</h4>';
+  h += '<p class="hint" style="margin:-4px 0 11px">Saisis ta compo dans l\'ordre de rotation, puis le poste de chacun.</p>';
+  S.cfg.players.forEach(function(p){
+    var k = sOrder.indexOf(p.id);
+    var tag = p.role==='L' ? 'LIB' : (k>=0 ? 'P'+(k+1) : 'B');
+    var isBench = (p.role==='L' || k<0);
+    var used = playerUsedInMatch(p.id);
+    h += '<div class="plrow">';
+    h += '<span class="onfield'+(isBench?' bench':'')+'">'+tag+'</span>';
+    h += '<input class="n mono" value="'+esc(p.num)+'" data-a="pnum" data-id="'+p.id+'" inputmode="numeric" placeholder="N°">';
+    h += '<input value="'+esc(p.name)+'" data-a="pname" data-id="'+p.id+'" placeholder="Nom">';
+    h += '<select class="role '+posteCls(p.role)+'" data-a="prole" data-id="'+p.id+'">';
+    POSTES.forEach(function(o){ h += '<option value="'+o.k+'"'+(((p.role||'')===o.k)?' selected':'')+'>'+o.ab+'</option>'; });
+    h += '</select>';
+    h += '<button class="mv" data-a="pup" data-id="'+p.id+'">↑</button>';
+    h += '<button class="mv" data-a="pdel" data-id="'+p.id+'"'+(used?' disabled title="Joueur deja utilise dans ce match"':'')+'>✕</button>';
+    h += '</div>';
+  });
+  h += '<button class="add" data-a="padd">+ Ajouter un joueur</button>';
+  h += '<p class="legend"><b>P</b> passeur \u00B7 <b>PO</b> pointu \u00B7 <b>R4</b> receptionneur-attaquant \u00B7 <b>C</b> central \u00B7 <b>L</b> libero<br>Le poste est une etiquette : il ne limite ni la compo ni les remplacements. Seuls <b>C</b> et <b>L</b> declenchent la bascule du libero.</p>';
+  if(six.length<6) h += '<p class="hint" style="color:var(--warn);margin:10px 0 0">Il faut 6 joueurs de champ (libero exclu) pour demarrer.</p>';
+  if(started) h += '<p class="hint" style="margin:10px 0 0">Les changements servent de compo pour le <b>prochain</b> set ; le set en cours n\'est pas modifie.</p>';
+  h += '</div>';
+
+  h += '<div class="card"><h4>Qui sert en premier (P1)</h4>';
+  if(six.length<6){ h += '<p class="hint" style="margin:0">Complete la compo d\'abord.</p>'; }
+  else {
+    h += '<div class="serverpick">';
+    six.forEach(function(id){
+      var sp = pl(id), on = (S.cfg.startServerId||six[0])===id;
+      h += '<button class="'+(on?'on':'')+'" data-a="startserver" data-id="'+id+'">#'+esc(sp.num)+'<small>'+esc(sp.name||(poste(sp.role).k?poste(sp.role).full:' '))+'</small></button>';
+    });
+    h += '</div>';
+    h += '<p class="hint" style="margin:10px 0 0">La compo pivote pour mettre ce joueur en P1, l\'ordre de rotation est conserve.<br>Compo obtenue : '+sOrder.map(function(id,i){return 'P'+(i+1)+' #'+esc(pl(id).num);}).join(' · ')+'</p>';
+  }
+  h += '</div>';
+
+  h += '<div class="card"><h4>Libero automatique</h4>';
+  h += '<button class="togg'+(S.cfg.liberoAuto?' on':'')+'" data-a="libauto"><span class="sw"><i></i></span>';
+  h += '<span>Le libero entre pour le central passe en zone arriere, et ressort quand celui-ci doit revenir devant</span></button>';
+  var lbId = liberoId(), mdIds = midIds();
+  if(!lbId) h += '<p class="hint" style="margin:9px 0 0;color:var(--warn)">Aucun joueur marque <b>L</b> : les remplacements restent manuels.</p>';
+  else if(!mdIds.length) h += '<p class="hint" style="margin:9px 0 0;color:var(--warn)">Marque au moins un <b>C</b> (central) pour que la bascule se declenche.</p>';
+  else h += '<p class="hint" style="margin:9px 0 0">Libero #'+esc(pl(lbId).num)+' · centraux '+mdIds.map(function(i){return '#'+esc(pl(i).num);}).join(', ')+'. Le bouton Rempl. du match reste la pour les autres postes.</p>';
+  h += '</div>';
+
+  var tUsCfg = teamName(), tOppCfg = oppName();
+  h += '<div class="card"><h4>Service au premier set</h4>';
+  h += '<div class="seg">';
+  h +=   '<button data-a="serve" data-v="us" class="'+(S.cfg.firstServe==='us'?'on':'')+'">'+esc(tUsCfg)+'</button>';
+  h +=   '<button data-a="serve" data-v="them" class="'+(S.cfg.firstServe==='them'?'on':'')+'">'+esc(tOppCfg)+'</button>';
+  h += '</div>';
+  var sv=[]; for(var sn=1; sn<=S.cfg.setsMax; sn++) sv.push('set '+sn+' : '+(serveForSet(sn)==='us'?esc(tUsCfg):esc(tOppCfg)));
+  h += '<p class="hint" style="margin:10px 0 0">Le service alterne ensuite a chaque set — '+sv.join(' · ')+'. Au set decisif tu peux inverser a la main.</p>';
+  h += '</div>';
+
+  h += '<div class="card"><h4>Cote du terrain au set 1</h4>';
+  h += '<div class="seg">';
+  h +=   '<button data-a="side" data-v="left" class="'+(S.cfg.ourSide==='left'?'on':'')+'">'+esc(tUsCfg)+' a gauche</button>';
+  h +=   '<button data-a="side" data-v="right" class="'+(S.cfg.ourSide==='right'?'on':'')+'">'+esc(tUsCfg)+' a droite</button>';
+  h += '</div>';
+  var sd=[]; for(var cn=1; cn<=S.cfg.setsMax; cn++) sd.push('set '+cn+' : '+(sideForSet(cn)==='left'?'gauche':'droite'));
+  h += '<p class="hint" style="margin:10px 0 0">Les equipes changent de cote a chaque set (et a 8 points au set decisif) — '+sd.join(' \u00B7 ')+' pour '+esc(tUsCfg)+'.</p>';
+  h += '</div>';
+
+  h += '<div class="card"><h4>Temps morts</h4>';
+  h += '<div class="fld"><label>Par equipe et par set</label>';
+  h += '<select data-a="toperset">';
+  [0,1,2,3].forEach(function(n){ h += '<option value="'+n+'"'+(S.cfg.toPerSet==n?' selected':'')+'>'+(n===0?'aucun':n+' temps mort'+(n>1?'s':''))+'</option>'; });
+  h += '</select></div>';
+  h += '<div class="fld" style="margin-bottom:0"><label>Duree indicative (secondes)</label><input class="mono" value="'+esc(S.cfg.toSec)+'" data-a="tosec" inputmode="numeric"></div>';
+  h += '<p class="hint" style="margin:10px 0 0">Le chrono ne coupe rien automatiquement : il passe en rouge au-dela de la duree et tu reprends quand tu veux.</p>';
+  h += '</div>';
+
+  h += '<div class="card"><h4>Synchro video</h4>';
+  h += '<p class="hint" style="margin:0 0 11px">Appuie sur <b>Top video</b> au moment ou tu lances l\'enregistrement : tous les timecodes exportes partiront de la.</p>';
+  h += '<div class="fld"><label>Correction du decalage (secondes, +/-)</label><input class="mono" value="'+esc(S.video.offset)+'" data-a="offset" inputmode="decimal"></div>';
+  h += '<button class="ghost" data-a="sync">'+(S.video.t0?'Reposer le top video (maintenant)':'Poser le top video (maintenant)')+'</button>';
+  h += '</div>';
+
+  h += '<div class="card"><h4>Format</h4>';
+  h += '<div class="fld"><label>Nombre de sets max</label>';
+  h += '<select data-a="setsmax"><option value="3"'+(S.cfg.setsMax==3?' selected':'')+'>3 sets (2 gagnants)</option><option value="5"'+(S.cfg.setsMax==5?' selected':'')+'>5 sets (3 gagnants)</option></select></div>';
+  h += '<p class="hint" style="margin:0">Sets a 25 points (2 d\'ecart), set decisif a 15.</p></div>';
+
+  h += '<button class="primary" data-a="startmatch"'+(six.length<6?' disabled':'')+'>'+(started?'Revenir au match':'Demarrer le match')+'</button>';
+  h += '<div style="height:12px"></div>';
+  h += '<button class="ghost" data-a="view" data-v="history">\u{1F5C2} Historique des matchs</button>';
+  h += '<div style="height:12px"></div>';
+  h += '<button class="ghost danger" data-a="reset">Effacer les points de ce match</button>';
+  h += '</div>';
+  return '<div class="view">'+h+'</div>';
+}
+
+/* Bilan par rotation : ce que la rotation rapporte et ce qu'elle coute,
+   en separant les deux phases de jeu (on sert = break, on recoit = side-out).
+   C'est la lecture tactique la plus directe des donnees deja enregistrees. */
+function rotationStats(d, setFilter){
+  var rot = [];
+  for(var i=0;i<6;i++) rot.push({ i:i, won:0, lost:0, srvWon:0, srvLost:0, recWon:0, recLost:0, p1:{} });
+  d.rows.forEach(function(r){
+    if(r.k!=='pt') return;
+    if(setFilter && r.setNo!==setFilter) return;
+    if(typeof r.rotPlayed!=='number') return;
+    var b = rot[r.rotPlayed];
+    var serving = (r.served==='us');
+    if(r.team==='us'){ b.won++; if(serving) b.srvWon++; else b.recWon++; }
+    else             { b.lost++; if(serving) b.srvLost++; else b.recLost++; }
+    if(r.p1Played!=null) b.p1[r.p1Played] = (b.p1[r.p1Played]||0)+1;
+  });
+  rot.forEach(function(b){
+    b.total = b.won + b.lost;
+    b.diff = b.won - b.lost;
+    // la rotation se reconnait a son serveur : on prend le plus frequent
+    var best=null, n=-1;
+    for(var k in b.p1) if(b.p1[k]>n){ n=b.p1[k]; best=Number(k); }
+    b.server = best;
+  });
+  return rot;
+}
+
+/* ---------- vue TIMELINE ---------- */
+function viewTimeline(d){
+  var h = '<div class="top"><button class="iconbtn" data-a="view" data-v="match">✕</button><div class="sp"></div><div class="setbadge">Chronologie</div><div class="sp"></div><button class="iconbtn" data-a="view" data-v="export">\u{1F4E4}</button></div>';
+  h += '<div class="scroll">';
+  if(!d.rows.length){ h += '<div class="empty">Aucun point enregistre.</div></div>'; return '<div class="view">'+h+'</div>'; }
+
+  // stats rapides
+  var cnt = {}, tot = 0;
+  d.rows.forEach(function(r){ if(r.k!=='pt') return; tot++; if(r.team==='us'){ var key = r.pid? (r.pid+'|'+r.type) : r.type; cnt[key]=(cnt[key]||0)+1; } });
+  var byPlayer = {};
+  d.rows.forEach(function(r){
+    if(r.k==='pt' && r.pid){
+      byPlayer[r.pid]=byPlayer[r.pid]||{attack:0,block:0,ace:0,other:0,tot:0};
+      var tk = (r.type==='attack'||r.type==='block'||r.type==='ace') ? r.type : 'other';
+      byPlayer[r.pid][tk]++;
+      byPlayer[r.pid].tot++;
+    }
+  });
+  var ids = Object.keys(byPlayer).sort(function(a,b){ return byPlayer[b].tot-byPlayer[a].tot; });
+  if(ids.length){
+    h += '<div class="card"><h4>Points marques par joueur</h4>';
+    ids.forEach(function(id){
+      var b=byPlayer[id], p=pl(Number(id));
+      h += '<div class="stat"><span>#'+esc(p.num)+' '+esc(p.name)+'</span><b>'+b.tot+' <span style="color:var(--dim);font-weight:500;font-size:12px">('+b.attack+' att · '+b.block+' bloc · '+b.ace+' ace'+(b.other?' · '+b.other+' autre':'')+')</span></b></div>';
+    });
+    h += '</div>';
+  }
+
+  // --- bilan par rotation ---
+  var nSets = Math.max(1, d.sets.length + (d.setOver?0:1));
+  var filt = (S.statSet && S.statSet<=nSets) ? S.statSet : 0;
+  var rs = rotationStats(d, filt);
+  var played = rs.filter(function(b){ return b.total>0; });
+  if(played.length){
+    h += '<div class="card"><h4>Bilan par rotation</h4>';
+    if(nSets>1){
+      h += '<div class="segsm"><button class="'+(filt===0?'on':'')+'" data-a="statset" data-v="0">Match</button>';
+      for(var sn=1; sn<=nSets; sn++) h += '<button class="'+(filt===sn?'on':'')+'" data-a="statset" data-v="'+sn+'">S'+sn+'</button>';
+      h += '</div>';
+    }
+    var maxTot = 1;
+    played.forEach(function(b){ if(b.total>maxTot) maxTot=b.total; });
+    rs.forEach(function(b){
+      if(!b.total) return;
+      var cls = b.diff>0?'p':(b.diff<0?'n':'z');
+      var barW = Math.round(b.total/maxTot*100);
+      var wPct = Math.round(b.won/b.total*100);
+      h += '<div class="rotrow">';
+      h +=   '<span class="lb">R'+(b.i+1)+'<small>#'+(b.server!=null?esc(pl(b.server).num):'?')+' sert</small></span>';
+      h +=   '<span class="rotbar"><span class="in" style="width:'+barW+'%">';
+      if(b.won)  h += '<span class="w" style="flex:'+b.won+'">'+(wPct>=18?b.won:'')+'</span>';
+      if(b.lost) h += '<span class="l" style="flex:'+b.lost+'">'+((100-wPct)>=18?b.lost:'')+'</span>';
+      h +=   '</span></span>';
+      h +=   '<span class="df '+cls+'">'+(b.diff>0?'+':'')+b.diff+'</span>';
+      h += '</div>';
+    });
+    h += '<p class="hint" style="margin:9px 0 0">Longueur = points joues dans la rotation, <span style="color:var(--us)">vert</span> gagnes, <span style="color:var(--them)">rouge</span> perdus.</p>';
+    // detail des deux phases, sous le graphe
+    h += '<p class="hint" style="margin:11px 0 0">Par phase de jeu :</p>';
+    rs.forEach(function(b){
+      if(!b.total) return;
+      h += '<div class="stat" style="font-size:12px"><span>R'+(b.i+1)+(b.server!=null?(' \u00B7 #'+esc(pl(b.server).num)):'')+'</span>';
+      h += '<b style="font-weight:600">au service <span style="color:var(--us)">'+b.srvWon+'</span>\u2013<span style="color:var(--them)">'+b.srvLost+'</span>'+
+           ' \u00B7 en reception <span style="color:var(--us)">'+b.recWon+'</span>\u2013<span style="color:var(--them)">'+b.recLost+'</span></b></div>';
+    });
+    h += '</div>';
+  }
+
+  h += '<div class="tl">';
+  var lastSet = null;
+  d.rows.forEach(function(r){
+    if(r.setNo!==lastSet){ h += '<div class="setsep">Set '+r.setNo+'</div>'; lastSet=r.setNo; }
+    if(r.k==='set'){ return; }
+    if(r.k==='hl'){
+      h += '<div class="ev" style="border-left-color:var(--serve)"><span class="tc mono">'+tcShort(secOf(r.t))+'</span>';
+      h += '<div class="bd"><div class="t1">\u2B50 Moment fort</div><div class="t2">marqueur '+r.nth+' \u00B7 '+tc(secOf(r.t))+'</div></div>';
+      h += '<span class="sc mono"><span class="a">'+r.us+'</span>\u2013<span class="b">'+r.them+'</span></span></div>';
+      return;
+    }
+    if(r.k==='to'){
+      h += '<div class="ev to"><span class="tc mono">'+tcShort(secOf(r.t))+'</span><div class="bd"><div class="t1">\u23F1 Temps mort \u2014 '+(r.team==='us'?esc(teamName()):esc(oppName()))+'</div><div class="t2">debut \u00B7 '+r.nth+(r.nth>1?'e':'er')+' du set</div></div>';
+      h += '<span class="sc mono"><span class="a">'+r.us+'</span>\u2013<span class="b">'+r.them+'</span></span></div>';
+      return;
+    }
+    if(r.k==='toe'){
+      h += '<div class="ev to"><span class="tc mono">'+tcShort(secOf(r.t))+'</span><div class="bd"><div class="t1">\u25B6 Reprise du jeu</div><div class="t2">temps mort de '+Math.round(r.dur)+' s</div></div></div>';
+      return;
+    }
+    if(r.k==='sub'){
+      var o=pl(r.out), n=pl(r.in);
+      h += '<div class="ev sub"><span class="tc mono">'+tcShort(secOf(r.t))+'</span><div class="bd"><div class="t1">⇄ Remplacement</div><div class="t2">#'+esc(o.num)+' sort · #'+esc(n.num)+' '+esc(n.name)+' entre</div></div></div>';
+      return;
+    }
+    var lbl = PT_TYPES[r.type]? esc(PT_TYPES[r.type].label) : esc(r.type);
+    var who = r.pid ? ('#'+esc(pl(r.pid).num)+' '+esc(pl(r.pid).name)) : (r.team==='us'? esc(teamName()) : esc(oppName()));
+    var tCls = (r.team==='them') ? 'them' : 'us';
+    var rotNo = ((typeof r.rotPlayed==='number' ? r.rotPlayed : r.rot) + 1);
+    h += '<div class="ev '+tCls+'"><span class="tc mono">'+tcShort(secOf(r.t))+'</span>';
+    var libTxt = r.lib==='in' ? ' / libero entre' : (r.lib==='out' ? ' / libero sort' : '');
+    var swTxt = r.sideSwitch ? ' / chgt de cote (8 pts)' : '';
+    h += '<div class="bd"><div class="t1">'+(PT_TYPES[r.type]?PT_TYPES[r.type].ico:'')+' '+who+'</div><div class="t2">'+lbl+' · rotation '+rotNo+' · service '+(r.served==='us'?esc(teamName()):esc(oppName()))+libTxt+swTxt+'</div></div>';
+    h += '<span class="sc mono"><span class="a">'+r.us+'</span>–<span class="b">'+r.them+'</span></span></div>';
+  });
+  h += '</div></div>';
+  return '<div class="view">'+h+'</div>';
+}
+
+/* =========================================================
+   EXPORTS
+   ========================================================= */
+function csvText(s){
+  s = String(s==null?'':s);
+  return /^[=+\-@\t\r]/.test(s) ? ("'" + s) : s;
+}
+function buildJSON(d){
+  var tUs = teamName(), tOpp = oppName();
+  return JSON.stringify({
+    format:'volley-scorer', version:1,
+    exported: new Date().toISOString(),
+    match:{ team:tUs, opponent:tOpp,
+            label:S.meta.label||'', createdAt:S.meta.createdAt||Date.now(),
+            setsMax:S.cfg.setsMax, firstServe:S.cfg.firstServe,
+            startServerId:S.cfg.startServerId, liberoAuto:S.cfg.liberoAuto,
+            ourSideSet1:S.cfg.ourSide, sideSwitchAt8:true,
+            timeoutsPerSet:S.cfg.toPerSet, timeoutDurationSec:S.cfg.toSec,
+            sidesBySet:(function(){ var o={}; for(var i=1;i<=S.cfg.setsMax;i++) o['set'+i]=sideForSet(i); return o; })(),
+            setsWon:{us:d.setsUs, them:d.setsThem}, setScores:d.sets },
+    video:{ t0_epoch_ms:baseT(), t0_iso:new Date(baseT()).toISOString(), t0_local:isoLocal(baseT()),
+            t0_explicit:S.video.t0!=null,
+            offset_sec:Number(S.video.offset)||0,
+            note:'video_sec = (event epoch_ms - t0_epoch_ms)/1000 + offset_sec' },
+    players:S.cfg.players.map(function(p){ return {id:p.id, num:p.num, name:p.name, poste:p.role||'', poste_label:poste(p.role).full}; }),
+    events: d.rows.map(function(r){
+      var sd = r.ourSide || ((r.setNo && usLeftAt(r.setNo, r.us, r.them))?'left':'right');
+      var o = { kind:r.k, epoch_ms:r.t, datetime_local:isoLocal(r.t),
+                video_sec:+secOf(r.t).toFixed(3), timecode:tc(secOf(r.t)),
+                set:r.setNo, our_side:sd,
+                sets_score:{us:(r.setsUs||0), them:(r.setsThem||0)} };
+      if(r.k==='pt'){
+        o.point_in_set=r.n; o.scoring_team=r.team; o.type=r.type;
+        o.player = r.pid ? {id:r.pid, num:pl(r.pid).num, name:pl(r.pid).name, poste:pl(r.pid).role||'', poste_label:poste(pl(r.pid).role).full} : null;
+        o.score={us:r.us, them:r.them};
+        o.set_closed = !!r.setClosed;
+        o.side_switch_at_8 = !!r.sideSwitch;
+        o.server_before=r.served; o.server_after=r.serveAfter;
+        o.rotation = (typeof r.rotPlayed==='number' ? r.rotPlayed+1 : r.rot+1);  // rotation du rally
+        o.rotation_after = r.rot+1;
+        if(r.p1Played!=null) o.server_player = {num:pl(r.p1Played).num, name:pl(r.p1Played).name};
+        o.lineup_played = (r.lineupPlayed||r.lineup).map(function(id,i){ return {pos:'P'+(i+1), num:pl(id).num, name:pl(id).name, poste:pl(id).role||''}; });
+        o.lineup = r.lineup.map(function(id,i){ return {pos:'P'+(i+1), num:pl(id).num, name:pl(id).name, poste:pl(id).role||''}; });
+        o.libero_change = r.lib || null;
+        o.libero_covers = r.liberoFor ? {num:pl(r.liberoFor).num, name:pl(r.liberoFor).name} : null;
+      }
+      if(r.k==='sub'){ o.out={num:pl(r.out).num,name:pl(r.out).name}; o.in={num:pl(r.in).num,name:pl(r.in).name}; }
+      if(r.k==='hl'){ o.highlight_nth=r.nth; o.score={us:r.us, them:r.them}; }
+      if(r.k==='to'){ o.timeout_team=r.team; o.timeout_nth=r.nth; o.score={us:r.us, them:r.them}; }
+      if(r.k==='toe'){ o.timeout_team=r.team; o.duration_sec=+r.dur.toFixed(1); o.score={us:r.us, them:r.them}; }
+      return o;
+    }),
+    raw_events: S.events
+  }, null, 2);
+}
+function buildCSV(d, withBom){
+  var tUs = teamName(), tOpp = oppName();
+  var rows = [['evenement','set','point','epoch_ms','date_heure','timecode','video_sec',
+               'equipe','type','joueur_num','joueur_nom','joueur_poste',
+               'score_nous','score_eux','sets_nous','sets_eux',
+               'service_avant','rotation','compo_P1_P6','compo_apres_P1_P6','libero','notre_cote']];
+  d.rows.forEach(function(r){
+    var base = [ r.setNo, (r.k==='pt'?r.n:''), r.t, isoLocal(r.t), tc(secOf(r.t)), secOf(r.t).toFixed(3) ];
+    var sdRaw = r.ourSide || ((r.setNo && usLeftAt(r.setNo, r.us, r.them)) ? 'left' : 'right');
+    var side = (sdRaw === 'left') ? 'gauche' : 'droite';
+    var su = r.setsUs||0, sth = r.setsThem||0;
+    if(r.k==='pt'){
+      var lp = (r.lineupPlayed || r.lineup).map(function(id){return pl(id).num;}).join(' ');
+      var la = r.lineup.map(function(id){return pl(id).num;}).join(' ');
+      rows.push(['point'].concat(base, [
+        csvText(r.team==='us'?tUs:tOpp),
+        csvText(PT_TYPES[r.type]?PT_TYPES[r.type].label:r.type),
+        csvText(r.pid?pl(r.pid).num:''), csvText(r.pid?pl(r.pid).name:''), csvText(r.pid?poste(pl(r.pid).role).full:''),
+        r.us, r.them, su, sth, csvText(r.served==='us'?tUs:tOpp),
+        (typeof r.rotPlayed==='number' ? r.rotPlayed+1 : r.rot+1),
+        csvText(lp), csvText(la),
+        r.lib==='in'?'entre':(r.lib==='out'?'sort':''), side ]));
+    } else if(r.k==='to'){
+      rows.push(['temps_mort_debut'].concat(base, [
+        csvText(r.team==='us'?tUs:tOpp), r.nth+(r.nth>1?'e':'er')+' du set',
+        '','','', r.us, r.them, su, sth, '', '', '', '', '', side ]));
+    } else if(r.k==='toe'){
+      rows.push(['temps_mort_fin'].concat(base, [
+        csvText(r.team==='us'?tUs:tOpp), Math.round(r.dur)+' s',
+        '','','', r.us, r.them, su, sth, '', '', '', '', '', side ]));
+    } else if(r.k==='sub'){
+      rows.push(['remplacement'].concat(base, [
+        csvText(tUs), csvText('#'+pl(r.out).num+' sort / #'+pl(r.in).num+' entre'),
+        csvText(pl(r.in).num), csvText(pl(r.in).name), csvText(poste(pl(r.in).role).full),
+        '','', su, sth, '','','','','', side ]));
+    } else if(r.k==='hl'){
+      rows.push(['moment_fort'].concat(base, [
+        '', 'marqueur '+r.nth,
+        '','','', r.us, r.them, su, sth, '', '', '', '', '', side ]));
+    } else if(r.k==='set'){
+      rows.push(['debut_set'].concat(base, [
+        '', 'cote '+side, '','','', 0, 0, su, sth, '', '', '', '', '', side ]));
+    }
+  });
+  var body = rows.map(function(r){ return r.map(function(c){
+    c = String(c==null?'':c);
+    return /[",;\n\r]/.test(c) ? '"'+c.replace(/"/g,'""')+'"' : c;
+  }).join(';'); }).join('\r\n');
+  return withBom ? ('\uFEFF' + body) : body;
+}
+/* SRT : score 0-0 des le debut de chaque set, coupure propre en fin de set
+   pour ne pas baver sur la pause ni sur le 1er echange suivant, score des
+   sets et service inclus, et curseur monotone garantissant zero chevauchement. */
+function buildSRT(d){
+  var tUs = teamName(), tOpp = oppName();
+  var out = [], n = 1, t0 = baseT();
+  out.push('1\n'+srtTime(0)+' --> '+srtTime(0.001)+'\n'+
+    '[' + tUs + ' vs ' + tOpp + ' | t0 epoch_ms=' + t0 +
+    ' | ' + isoLocal(t0) + ' | offset=' + (Number(S.video.offset)||0) + 's]\n');
+
+  var rawEvs = d.rows.filter(function(r){
+    return r.k==='set' || r.k==='pt' || r.k==='to' || r.k==='toe';
+  });
+  if(!rawEvs.length) return out.join('\n');
+
+  // Construit la liste des etats a afficher avec leur instant de debut cible
+  var cues = [];
+  for(var i=0;i<rawEvs.length;i++){
+    var r = rawEvs[i];
+    if(r.k==='set'){
+      var startSec;
+      if(r.setNo===1 && r.auto1){
+        // L'en-tete auto du set 1 partage le timestamp du 1er evenement :
+        // on fait apparaitre 0-0 jusqu'a 30 s avant, s'il y a de la video avant.
+        var nxt = (i+1<rawEvs.length) ? secOf(rawEvs[i+1].t) : secOf(r.t);
+        if(nxt <= 0.05) continue;
+        startSec = Math.max(0.002, nxt - 30);
+      } else {
+        startSec = secOf(r.t);
+      }
+      cues.push({
+        sec: startSec, setNo: r.setNo, us: 0, them: 0,
+        setsUs: r.setsUs||0, setsThem: r.setsThem||0,
+        serve: r.serve || serveForSet(r.setNo),
+        l2: '\u25B6 Debut du set '+r.setNo+' \u2014 service '+((r.serve||'us')==='us'?tUs:tOpp),
+        setClosed: false
+      });
+    } else {
+      var ptLbl = PT_TYPES[r.type] ? PT_TYPES[r.type].label : String(r.type||'');
+      var l2;
+      if(r.k==='to')       l2 = '\u23F8 Temps mort \u2014 '+(r.team==='us'?tUs:tOpp);
+      else if(r.k==='toe') l2 = '\u25B6 Reprise';
+      else {
+        l2 = r.pid ? ('#'+pl(r.pid).num+' '+pl(r.pid).name+' \u2013 '+ptLbl) : ptLbl;
+        if(r.setClosed) l2 += ' \u00B7 Fin du set '+r.setNo;
+      }
+      cues.push({
+        sec: secOf(r.t), setNo: r.setNo, us: r.us, them: r.them,
+        setsUs: r.setsUs||0, setsThem: r.setsThem||0,
+        serve: r.serveAfter || 'us',
+        l2: l2,
+        setClosed: !!r.setClosed
+      });
+    }
+  }
+
+  var cursor = 0.002; // juste apres le bloc 1 (0.000 -> 0.001)
+  for(var c=0;c<cues.length;c++){
+    var cur = cues[c];
+    var a = Math.max(cursor, cur.sec);
+    var nextSec = (c+1<cues.length) ? cues[c+1].sec : null;
+    var b;
+    if(nextSec === null){
+      b = a + (cur.setClosed ? 10 : 6);
+    } else if(cur.setClosed){
+      // Fin de set : on affiche le score final ~10 s puis on coupe pendant la pause
+      b = Math.min(Math.max(a + 0.4, nextSec - 0.1), Math.max(a + 4, Math.min(a + 10, nextSec - 0.5)));
+    } else {
+      b = nextSec;
+    }
+    if(b <= a + 0.25) b = a + 0.25;
+    cursor = b + 0.001;
+    n++;
+    var srvUs = (cur.serve === 'us') ? '\u2022 ' : '';
+    var srvTh = (cur.serve === 'them') ? ' \u2022' : '';
+    var l1 = srvUs + tUs + ' ' + cur.us + ' - ' + cur.them + ' ' + tOpp + srvTh +
+             '  (set ' + cur.setNo + ' \u00B7 sets ' + cur.setsUs + '-' + cur.setsThem + ')';
+    out.push(n+'\n'+srtTime(a)+' --> '+srtTime(b)+'\n'+l1+'\n'+cur.l2+'\n');
+  }
+  return out.join('\n');
+}
+function dl(name, text, mime){
+  if(NATIVE && window.Android && window.Android.saveFile){
+    try{
+      window.Android.saveFile(name, text, mime||'application/octet-stream');
+      return;
+    }catch(e){
+      toast('Enregistrement indisponible');
+      return;
+    }
+  }
+  try{
+    var b = new Blob([text], {type:(mime||'text/plain')+';charset=utf-8'});
+    var u = URL.createObjectURL(b);
+    var a = document.createElement('a');
+    a.href=u; a.download=name; document.body.appendChild(a); a.click();
+    setTimeout(function(){ a.remove(); URL.revokeObjectURL(u); }, 400);
+    toast('Telecharge : '+name);
+  } catch(e){ toast('Telechargement bloque, utilise Copier'); }
+}
+/* --- Partage natif (feuille "Partager via" du telephone) ---------------
+   navigator.share doit partir d'un vrai geste : on l'appelle directement
+   dans le handler de clic, sans await avant. Si l'hote le refuse, on
+   retombe sur un enregistrement des trois fichiers, l'un apres l'autre. */
+function exportSet(d, st){
+  return [ { name:'volley-'+st+'.csv',  content:buildCSV(d, true),  type:'text/csv' },
+           { name:'volley-'+st+'.srt',  content:buildSRT(d),        type:'application/x-subrip' },
+           { name:'volley-'+st+'.json', content:buildJSON(d),       type:'application/json' } ];
+}
+
+/* Partage d'un seul fichier (typiquement le JSON pour la chaine overlay). */
+function shareSingle(f){
+  var info = fileFor(f, false);
+  var subject = 'Volley '+teamName()+' vs '+oppName()+' ('+String(f||'json').toUpperCase()+')';
+  if(NATIVE && window.Android && window.Android.shareFiles){
+    try{
+      window.Android.shareFiles(JSON.stringify([{name:info[0], content:info[1]}]), subject);
+      return;
+    }catch(e){}
+  }
+  try{
+    var file = new File([info[1]], info[0], {type:info[2]});
+    if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
+      navigator.share({ files:[file], title:subject }).then(
+        function(){ toast('Partage'); },
+        function(err){ if(err && err.name==='AbortError') return; dl(info[0], info[1], info[2]); }
+      );
+      return;
+    }
+  }catch(e){}
+  dl(info[0], info[1], info[2]);
+}
+
+/* Partage natif : le selecteur Android recoit les trois fichiers d'un coup,
+   et le .srt garde sa vraie extension (contrairement au web). */
+function shareNative(d, subject){
+  var st = stamp();
+  var payload = exportSet(d, st).map(function(f){ return {name:f.name, content:f.content}; });
+  try { window.Android.shareFiles(JSON.stringify(payload), subject || 'Volley'); return true; }
+  catch(e){ return false; }
+}
+
+function shareFiles(){
+  var subj = teamName()+' vs '+oppName();
+  if(NATIVE){
+    var dn = derive();
+    if(shareNative(dn, subj)) return;
+  }
+  var d = derive(), st = stamp(), files;
+  try{
+    files = [
+      new File([buildCSV(d, true)], 'volley-'+st+'.csv',  {type:'text/csv'}),
+      new File([buildSRT(d)],       'volley-'+st+'.srt',  {type:'text/plain'}),
+      new File([buildJSON(d)],      'volley-'+st+'.json', {type:'application/json'})
+    ];
+  } catch(e){ files = null; }
+
+  var ok = false;
+  try{ ok = !!(files && navigator.share && navigator.canShare && navigator.canShare({files:files})); }
+  catch(e){ ok = false; }
+
+  if(ok){
+    navigator.share({ files:files, title:'Volley '+subj }).then(
+      function(){ toast('Partage'); },
+      function(err){
+        if(err && err.name==='AbortError') return;      // l'utilisateur a ferme la feuille
+        saveSequential();
+      });
+    return;
+  }
+  saveSequential();
+}
+
+/* Repli navigateur : les trois fichiers a la suite. */
+function saveSequential(){
+  var d = derive(), st = stamp();
+  exportSet(d, st).forEach(function(f){ dl(f.name, f.content, f.type); });
+}
+
+function copy(text){
+  try{
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){ toast('Copie dans le presse-papier'); },
+                                              function(){ fallbackCopy(text); });
+    } else fallbackCopy(text);
+  } catch(e){ fallbackCopy(text); }
+}
+function fallbackCopy(text){
+  try{
+    var ta=document.createElement('textarea'); ta.value=text;
+    ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta);
+    ta.select(); document.execCommand('copy'); ta.remove(); toast('Copie');
+  } catch(e){ toast('Copie impossible'); }
+}
+
+function viewExport(d){
+  var h = '<div class="top"><button class="iconbtn" data-a="view" data-v="match">✕</button><div class="sp"></div><div class="setbadge">Export</div><div class="sp"></div><div style="width:42px"></div></div>';
+  h += '<div class="scroll">';
+  var np = d.rows.filter(function(r){return r.k==='pt';}).length;
+
+  h += '<div class="card"><h4>Reference temps</h4>';
+  if(S.video.t0){
+    h += '<div class="stat"><span>Top video</span><b class="mono">'+esc(new Date(S.video.t0).toLocaleTimeString('fr-FR'))+'</b></div>';
+  } else {
+    h += '<p class="hint" style="margin:0 0 10px;color:var(--warn)">Pas de top video : les timecodes partent du <b>premier point</b>. Mets le decalage ci-dessous pour recaler.</p>';
+    if(S.video.prevT0){
+      h += '<button class="minibtn" style="width:100%;margin-bottom:10px" data-a="syncprev">\u21B6 Restaurer le Top precedent ('+esc(new Date(S.video.prevT0).toLocaleTimeString('fr-FR'))+')</button>';
+    }
+  }
+  h += '<div class="fld" style="margin:10px 0 0"><label>Decalage a appliquer (s, accepte les negatifs)</label><input class="mono" value="'+esc(S.video.offset)+'" data-a="offset" inputmode="decimal"></div>';
+  h += '<p class="hint" style="margin:8px 0 0">Astuce : repere le 1er point dans ta video, note son temps, et mets ici la difference avec le timecode exporte.</p>';
+  h += '</div>';
+
+  h += '<div class="card"><h4>Envoyer les fichiers</h4>';
+  h += '<button class="sharebtn" style="margin-bottom:9px" data-a="share1" data-f="json">\u{1F4E4} Partager le JSON seul (scorebug)</button>';
+  h += '<button class="ghost" data-a="share">\u{1F4E4} Partager les 3 fichiers (CSV + SRT + JSON)</button>';
+  h += '</div>';
+
+  h += '<div class="card"><h4>Enregistrer un par un — '+np+' point'+(np>1?'s':'')+'</h4>';
+  h += '<div class="row" style="margin-bottom:9px"><button class="ghost" data-a="dl" data-f="json">⬇ JSON complet</button><button class="minibtn" data-a="cp" data-f="json" style="flex:0 0 92px">Copier</button></div>';
+  h += '<div class="row" style="margin-bottom:9px"><button class="ghost" data-a="dl" data-f="csv">⬇ CSV</button><button class="minibtn" data-a="cp" data-f="csv" style="flex:0 0 92px">Copier</button></div>';
+  h += '<div class="row"><button class="ghost" data-a="dl" data-f="srt">⬇ SRT (overlay)</button><button class="minibtn" data-a="cp" data-f="srt" style="flex:0 0 92px">Copier</button></div>';
+  h += '<p class="hint" style="margin:11px 0 0"><b>JSON</b> : horodatages absolus et match complet, c\'est lui qui se reimporte ici. <b>CSV</b> : tableur. <b>SRT</b> : piste de sous-titres directe.</p>';
+  h += '</div>';
+
+  var hls = d.rows.filter(function(r){ return r.k==='hl'; });
+  h += '<div class="card"><h4>Moments forts \u2014 '+hls.length+'</h4>';
+  if(!hls.length){
+    h += '<p class="hint" style="margin:0">Aucun pour l\'instant. Pendant le match, le bouton \u2B50 pose un marqueur horodate : de quoi retrouver l\'action dans la video sans tout revoir.</p>';
+  } else {
+    hls.forEach(function(r){
+      h += '<div class="stat"><span class="mono" style="color:var(--serve)">'+tc(secOf(r.t))+'</span>';
+      h += '<b style="font-weight:600;color:var(--dim)">set '+r.setNo+' \u00B7 '+r.us+'\u2013'+r.them+
+           ' <button data-a="delhl" data-i="'+r.idx+'" style="color:var(--them);padding:2px 7px;font-size:13px">\u2715</button></b></div>';
+    });
+    h += '<div class="row" style="margin-top:11px"><button class="ghost" data-a="cphl">Copier les timecodes</button></div>';
+  }
+  h += '</div>';
+
+  h += '<div class="card"><h4>Apercu CSV</h4><pre class="out">'+esc(buildCSV(d, false).split('\r\n').slice(0,14).join('\n'))+(np>13?'\n...':'')+'</pre></div>';
+
+  h += '<div class="card"><h4>Importer un match</h4>';
+  h += '<p class="hint" style="margin:0 0 10px">Charge un fichier <code>.json</code> ou colle son contenu : un <b>nouveau match</b> est cree dans l\'historique (le match en cours est conserve).</p>';
+  h += '<button class="ghost" style="margin-bottom:10px" data-a="pickjson">\u{1F4C2} Choisir un fichier .json\u2026</button>';
+  h += '<textarea id="imp" style="width:100%;height:84px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;color:var(--fg);padding:10px;font:11px ui-monospace,monospace;-webkit-user-select:text;user-select:text" placeholder="{ &quot;format&quot;: &quot;volley-scorer&quot;, ... }"></textarea>';
+  h += '<button class="ghost" style="margin-top:9px" data-a="import">Importer le texte colle</button></div>';
+  h += '</div>';
+  return '<div class="view">'+h+'</div>';
+}
+
+/* =========================================================
+   EVENEMENTS UI
+   ========================================================= */
+function slugPart(s, maxLen){
+  var raw = String(s||'');
+  if(raw.normalize) raw = raw.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  return raw.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0, maxLen||20);
+}
+function fileFor(f, forCopy){
+  var d = derive();
+  if(f==='csv')  return ['volley-'+stamp()+'.csv',  buildCSV(d, !forCopy), 'text/csv'];
+  if(f==='srt')  return ['volley-'+stamp()+'.srt',  buildSRT(d),           'application/x-subrip'];
+  return                ['volley-'+stamp()+'.json', buildJSON(d),          'application/json'];
+}
+function stamp(){
+  var ms = (S.meta && S.meta.createdAt) ? S.meta.createdAt : Date.now();
+  var t = new Date(ms), p = function(n){return (n<10?'0':'')+n;};
+  var dt = t.getFullYear()+p(t.getMonth()+1)+p(t.getDate())+'-'+p(t.getHours())+p(t.getMinutes());
+  var a = slugPart(teamName(), 18) || 'nous';
+  var b = slugPart(oppName(), 18) || 'adverse';
+  var lb = slugPart(S.meta && S.meta.label, 14);
+  return dt + '-' + a + '-vs-' + b + (lb ? ('-' + lb) : '');
+}
+
+document.addEventListener('click', function(ev){
+  var el = ev.target.closest('[data-a]');
+  if(!el) return;
+  if(el.classList.contains('scrim') && ev.target.closest('[data-stop]')) return;
+  var a = el.dataset.a, d = derive();
+
+  switch(a){
+    case 'view':   S.sheet=null; S.pendingT=null; S.view=el.dataset.v; render(); break;
+    case 'startmatch':
+      if(starters().length>=6){ S.sheet=null; S.pendingT=null; S.view='match'; render(); }
+      else toast('Il faut 6 joueurs de champ (hors libero)');
+      break;
+    case 'close':  S.sheet=null; S.subOut=null; S.pendingT=null; render(); break;
+    case 'who':
+      if(ev.isTrusted && (Date.now()-lastPtAt)<280) break;
+      S.pendingT=Date.now(); S.sheet=sheetWho(Number(el.dataset.id)); render(); break;
+    case 'them':
+      if(ev.isTrusted && (Date.now()-lastPtAt)<280) break;
+      S.pendingT=Date.now(); S.sheet=sheetThem; render(); break;
+    case 'pt':
+      if(ev.isTrusted && (Date.now()-lastPtAt)<280) break;
+      { var ptT=S.pendingT; S.pendingT=null; S.sheet=null;
+        scorePoint(el.dataset.t, el.dataset.id?Number(el.dataset.id):null, ptT);
+        break; }
+    case 'undo':   undo(); break;
+    case 'hl':     if(!d.matchOver && !d.setOver) addHL(); break;
+    case 'statset': S.statSet=Number(el.dataset.v)||0; render(); break;
+    case 'delhl':  { var hi=Number(el.dataset.i);
+                     if(S.events[hi] && S.events[hi].k==='hl'){
+                       S.events.splice(hi,1);
+                       if(S.events.length===1 && S.events[0].k==='set' && S.events[0].auto1) S.events.pop();
+                       save(); render(); toast('Marqueur retire');
+                     }
+                     break; }
+    case 'nextset':nextSet(); break;
+    case 'flipserve': S.pendingServe = other(S.pendingServe || serveForSet(d.sets.length+1)); render(); break;
+    case 'sync':   syncVideo(); break;
+    case 'syncgo': S.sheet=null; syncVideoNow(); break;
+    case 'syncprev':
+      if(S.video.prevT0){
+        var curT0=S.video.t0, curOff=Number(S.video.offset)||0;
+        S.video.t0=S.video.prevT0;
+        S.video.offset=Number(S.video.prevOffset)||0;
+        S.video.prevT0=curT0;
+        S.video.prevOffset=curOff;
+        S.sheet=null; save(); render(); buzz(20);
+        toast('Top video precedent restaure');
+      }
+      break;
+    case 'syncclear':
+      if(S.video.t0){ S.video.prevT0=S.video.t0; S.video.prevOffset=Number(S.video.offset)||0; }
+      S.video.t0=null; S.video.offset=0; S.sheet=null;
+      save(); render(); buzz(15); toast('Top video efface');
+      break;
+    case 'subsheet': if(!d.setOver && !d.matchOver){ S.subOut=null; S.sheet=sheetSub; render(); } break;
+    case 'tosheet': if(!d.toOpen && !d.setOver && !d.matchOver && (d.toLeft.us>0||d.toLeft.them>0)){ S.sheet=sheetTO; render(); } break;
+    case 'startto': S.sheet=null; startTO(el.dataset.t); break;
+    case 'endto':   endTO(); break;
+    case 'subout': S.subOut=Number(el.dataset.id); render(); break;
+    case 'subback': S.subOut=null; render(); break;
+    case 'subin':  var o=S.subOut; S.subOut=null; S.sheet=null; push({k:'sub',out:o,in:Number(el.dataset.id)}); toast('Remplacement enregistre'); break;
+    case 'serve':  S.cfg.firstServe=cleanTeam(el.dataset.v); save(); render(); break;
+    case 'side':   S.cfg.ourSide=(el.dataset.v==='right'?'right':'left'); save(); render(); break;
+    case 'padd':   S.cfg.players.push({id:S.nextId++, num:'', name:'', role:''}); save(); render(); break;
+    case 'prole':  break;   // gere dans le handler 'change' du select
+    case 'startserver': S.cfg.startServerId=Number(el.dataset.id); save(); render(); break;
+    case 'libauto': S.cfg.liberoAuto=!S.cfg.liberoAuto; save(); render(); break;
+    case 'pdel':   { var pidDel=Number(el.dataset.id);
+                     if(playerUsedInMatch(pidDel)){ toast('Joueur deja utilise dans ce match'); break; }
+                     S.cfg.players=S.cfg.players.filter(function(p){return p.id!==pidDel;});
+                     if(S.cfg.startServerId===pidDel) S.cfg.startServerId=null;
+                     save(); render(); break; }
+    case 'pup':    var i=S.cfg.players.findIndex(function(p){return p.id===Number(el.dataset.id);});
+                   if(i>0){ var t=S.cfg.players[i-1]; S.cfg.players[i-1]=S.cfg.players[i]; S.cfg.players[i]=t; save(); render(); }
+                   break;
+    case 'reset':  S.sheet=sheetReset; render(); break;
+    case 'resetgo': S.sheet=null; S.pendingT=null; S.events=[]; S.video={t0:null,offset:0,prevT0:null,prevOffset:0}; S.pendingServe=null;
+                   save(); S.view='match'; render(); buzz(25); toast('Nouveau match'); break;
+    case 'share':  shareFiles(); break;
+    case 'share1': shareSingle(el.dataset.f||'json'); break;
+
+    case 'newmatch':
+      save();                                   // on fige le match en cours
+      newMatch(S.cfg);                          // meme equipe, meme compo, adversaire a saisir
+      S.view='config'; render();
+      toast('Nouveau match \u2014 renseigne l\'adversaire');
+      break;
+
+    case 'openmatch': {
+      save();
+      var mm = Store.load(el.dataset.id);
+      if(mm && adopt(mm)){ Store.setCurrent(S.id); S.view='match'; render(); toast('Match ouvert'); }
+      else toast('Match illisible');
+      break;
+    }
+
+    case 'sharematch': {
+      S.sheet=null;
+      var sid = el.dataset.id;
+      if(sid===S.id){ shareFiles(); render(); break; }
+      var okShare = withMatch(sid, function(){
+        var dd = derive();
+        if(NATIVE) return shareNative(dd, teamName()+' vs '+oppName());
+        var stt = stamp();
+        exportSet(dd, stt).forEach(function(f){ dl(f.name, f.content, f.type); });
+        return true;
+      });
+      if(okShare===null) toast('Match introuvable');
+      render();
+      break;
+    }
+
+    case 'delmatch':   S.sheet=sheetDelMatch(el.dataset.id); render(); break;
+
+    case 'delmatchgo': {
+      var did = el.dataset.id;
+      S.sheet=null;
+      Store.remove(did);
+      if(did===S.id){
+        var rest = Store.list();
+        if(rest.length){ var nm = Store.load(rest[0].id); if(nm) adopt(nm); else newMatch(S.cfg); }
+        else newMatch(S.cfg);
+        Store.setCurrent(S.id); save();
+      }
+      S.view='history'; render(); toast('Match supprime');
+      break;
+    }
+
+    case 'dl':     var f1=fileFor(el.dataset.f, false); dl(f1[0],f1[1],f1[2]); break;
+    case 'cp':     var f2=fileFor(el.dataset.f, true);  copy(f2[1]); break;
+    case 'cphl':   { var dd=derive();
+                     var txt=dd.rows.filter(function(r){return r.k==='hl';})
+                       .map(function(r){ return tc(secOf(r.t))+'\tset '+r.setNo+'\t'+r.us+'-'+r.them; }).join('\n');
+                     copy(txt||''); break; }
+    case 'import': doImport(); break;
+    case 'pickjson': pickJson(); break;
+  }
+});
+
+/* select de poste : un seul libero, et on recadre le serveur de depart */
+document.addEventListener('change', function(ev){
+  var el = ev.target.closest('[data-a="prole"]'); if(!el) return;
+  var pr = pl(Number(el.dataset.id));
+  pr.role = cleanRole(el.value);
+  if(pr.role==='L'){
+    S.cfg.players.forEach(function(q){ if(q.id!==pr.id && q.role==='L') q.role=''; });
+    if(S.cfg.startServerId===pr.id) S.cfg.startServerId=null;
+  }
+  var st6 = startingOrder();
+  if(S.cfg.startServerId && st6.indexOf(S.cfg.startServerId)<0) S.cfg.startServerId=null;
+  save(); render();
+});
+
+/* saisie texte : on ne re-render pas pendant la frappe */
+document.addEventListener('input', function(ev){
+  var el = ev.target.closest('[data-a]'); if(!el) return;
+  var a = el.dataset.a;
+  if(a==='cfg' && (el.dataset.k==='team' || el.dataset.k==='opp')){ S.cfg[el.dataset.k]=String(el.value||'').slice(0,80); save(); }
+  if(a==='label'){ S.meta.label=String(el.value||'').slice(0,100); save(); }
+  if(a==='pnum'||a==='pname'){
+    var p=pl(Number(el.dataset.id));
+    if(a==='pnum') p.num=String(el.value||'').slice(0,8);
+    else p.name=String(el.value||'').slice(0,60);
+    save();
+  }
+  if(a==='offset'){ S.video.offset = parseFloat(el.value)||0; save(); }
+  if(a==='setsmax'){ S.cfg.setsMax=(Number(el.value)===3?3:5); S.cfg.tieAt=S.cfg.setsMax; save(); }
+  if(a==='toperset'){ S.cfg.toPerSet=Math.min(5, Math.max(0, parseInt(el.value,10)||0)); save(); }
+  if(a==='tosec'){ S.cfg.toSec=Math.min(600, Math.max(5, parseInt(el.value,10)||30)); save(); }
+});
+
+function pickJson(){
+  if(NATIVE && window.Android && window.Android.pickJsonFile){
+    try{ window.Android.pickJsonFile(); return; }catch(e){}
+  }
+  var inp = document.getElementById('imp-file');
+  if(inp){ inp.value=''; inp.click(); }
+}
+
+(function bindFileInput(){
+  var inp = document.getElementById('imp-file');
+  if(!inp) return;
+  inp.addEventListener('change', function(){
+    var f = inp.files && inp.files[0];
+    if(!f) return;
+    if(f.size > 5 * 1024 * 1024){ toast('Fichier trop volumineux (> 5 Mo)'); inp.value=''; return; }
+    var reader = new FileReader();
+    reader.onload = function(){ importJsonText(String(reader.result||'')); inp.value=''; };
+    reader.onerror = function(){ toast('Lecture impossible'); inp.value=''; };
+    reader.readAsText(f, 'utf-8');
+  });
+})();
+
+function importJsonText(raw){
+  try{
+    if(typeof raw!=='string' || !raw.trim()) throw new Error('Vide');
+    if(raw.length > 5 * 1024 * 1024) throw new Error('Trop volumineux');
+    var d = JSON.parse(raw.replace(/^\uFEFF/, ''));
+    if(!d || typeof d!=='object') throw new Error('Objet JSON attendu');
+
+    var nextCfg = defaultCfg();
+    var nextMeta = { createdAt: Date.now(), label: '' };
+    var nextVideo = { t0: null, offset: 0, prevT0: null, prevOffset: 0 };
+    var nextEvents = [];
+
+    if(Array.isArray(d.raw_events)){
+      var m = (d.match && typeof d.match==='object') ? d.match : {};
+      if(typeof m.team==='string') nextCfg.team = m.team;
+      if(typeof m.opponent==='string') nextCfg.opp = m.opponent;
+      if(typeof m.label==='string') nextMeta.label = m.label.slice(0,100);
+      var expMs = Date.parse(d.exported || '');
+      var crMs = Number(m.createdAt);
+      if(isFinite(crMs) && crMs>0) nextMeta.createdAt = crMs;
+      else if(isFinite(expMs) && expMs>0) nextMeta.createdAt = expMs;
+
+      if(m.setsMax!=null) nextCfg.setsMax = Number(m.setsMax);
+      if(m.firstServe!=null) nextCfg.firstServe = cleanTeam(m.firstServe);
+      if('startServerId' in m) nextCfg.startServerId = m.startServerId==null ? null : Number(m.startServerId);
+      if('liberoAuto' in m) nextCfg.liberoAuto = !!m.liberoAuto;
+      if(m.ourSideSet1==='left' || m.ourSideSet1==='right') nextCfg.ourSide = m.ourSideSet1;
+      if(typeof m.timeoutsPerSet==='number') nextCfg.toPerSet = m.timeoutsPerSet;
+      if(typeof m.timeoutDurationSec==='number') nextCfg.toSec = m.timeoutDurationSec;
+
+      if(Array.isArray(d.players) && d.players.length){
+        nextCfg.players = d.players.map(function(q){
+          q = (q && typeof q==='object') ? q : {};
+          return {
+            id: q.id,
+            num: q.num,
+            name: q.name,
+            role: (q.poste!==undefined ? q.poste : (q.role||'')) || ''
+          };
+        });
+      } else {
+        for(var pi=1; pi<=6; pi++) nextCfg.players.push({id:pi, num:String(pi), name:'', role:''});
+      }
+      if(d.video && typeof d.video==='object'){
+        var explicit = (d.video.t0_explicit !== false);
+        var t0 = (explicit && isFinite(Number(d.video.t0_epoch_ms)) && Number(d.video.t0_epoch_ms)>0)
+                 ? Number(d.video.t0_epoch_ms) : null;
+        var off = isFinite(Number(d.video.offset_sec)) ? Number(d.video.offset_sec) : 0;
+        nextVideo = { t0:t0, offset:off, prevT0:null, prevOffset:0 };
+      }
+      nextEvents = sanitizeEvents(d.raw_events);
+    } else if(d.cfg && typeof d.cfg==='object' && Array.isArray(d.events)){
+      nextCfg = Object.assign(defaultCfg(), d.cfg);
+      if(!Array.isArray(nextCfg.players) || !nextCfg.players.length){
+        nextCfg.players = [];
+        for(var pj=1; pj<=6; pj++) nextCfg.players.push({id:pj, num:String(pj), name:'', role:''});
+      }
+      if(d.meta && typeof d.meta==='object'){
+        var ncr = Number(d.meta.createdAt || d.createdAt);
+        if(isFinite(ncr) && ncr>0) nextMeta.createdAt = ncr;
+        if(typeof d.meta.label==='string') nextMeta.label = d.meta.label.slice(0,100);
+      } else if(isFinite(Number(d.createdAt)) && Number(d.createdAt)>0){
+        nextMeta.createdAt = Number(d.createdAt);
+      }
+      if(d.video && typeof d.video==='object'){
+        var nt0 = (d.video.t0!=null && isFinite(Number(d.video.t0)) && Number(d.video.t0)>0) ? Number(d.video.t0) : null;
+        var noff = isFinite(Number(d.video.offset)) ? Number(d.video.offset) : 0;
+        nextVideo = { t0:nt0, offset:noff, prevT0:null, prevOffset:0 };
+      }
+      nextEvents = sanitizeEvents(d.events);
+    } else {
+      throw new Error('raw_events manquant');
+    }
+
+    // Sauvegarde d'abord le match courant pour ne jamais l'ecraser,
+    // puis cree une nouvelle entree dans l'historique.
+    save();
+    var imported = {
+      v: 2,
+      id: newId(),
+      meta: nextMeta,
+      cfg: nextCfg,
+      events: nextEvents,
+      video: nextVideo,
+      nextId: 1
+    };
+    if(!adopt(imported)) throw new Error('Adoption impossible');
+    save();
+    S.view = (starters().length < 6) ? 'config' : 'match';
+    render();
+    toast('Match importe dans l\'historique');
+    return true;
+  } catch(e){
+    toast('JSON invalide');
+    return false;
+  }
+}
+
+function doImport(){
+  var ta=document.getElementById('imp'); if(!ta) return;
+  if(importJsonText(ta.value)) ta.value='';
+}
+
+/* horloge */
+setInterval(function(){
+  var c=document.getElementById('clk');
+  if(c && S.video.t0) c.textContent='\u{1F534} '+tcShort(secOf(Date.now()));
+  var cd=document.getElementById('tocd');
+  if(cd){
+    var d2=derive();
+    if(d2.toOpen){
+      var el2=Math.floor((Date.now()-d2.toOpen.t)/1000);
+      cd.textContent=tcShort(el2);
+      if(el2>S.cfg.toSec) cd.className='cd over';
+    }
+  }
+}, 1000);
+
+/* anti-zoom double-tap */
+document.addEventListener('dblclick', function(e){ e.preventDefault(); }, {passive:false});
+
+/* --- Ponts attendus par l'hote Android --- */
+window.vsFlush = function(){ try{ save(); }catch(e){} };
+window.vsOnJsonPicked = function(){
+  try{
+    if(NATIVE && window.Android && window.Android.consumePickedJson){
+      var raw = window.Android.consumePickedJson();
+      if(raw) importJsonText(raw);
+    }
+  }catch(e){ toast('Import impossible'); }
+};
+window.vsBack = function(){
+  if(S.sheet){
+    if(S.sheet===sheetSub && S.subOut!=null){ S.subOut=null; render(); return true; }
+    S.sheet=null; S.subOut=null; S.pendingT=null; render(); return true;
+  }
+  if(S.view!=='match' && S.view!=='history'){
+    S.view = (starters().length < 6) ? 'history' : 'match';
+    render();
+    return true;
+  }
+  if(S.view==='match'){ S.view='history'; render(); return true; }
+  return false;   // depuis l'historique, le retour quitte l'application
+};
+
+/* --- Demarrage --- */
+(function boot(){
+  var opened = false;
+  var cur = Store.current();
+  if(cur){ var m = Store.load(cur); if(m && adopt(m)) opened = true; }
+  if(!opened){
+    var all = Store.list();
+    if(all.length){ var m2 = Store.load(all[0].id); if(m2 && adopt(m2)) opened = true; }
+  }
+  if(!opened && migrateLegacy()) opened = true;
+  if(!opened){ newMatch(null); S.view='config'; }
+  else if(starters().length<6) S.view='config';
+  save();
+  render();
+})();
+</script>
+</body>
+</html>

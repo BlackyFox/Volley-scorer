@@ -1,0 +1,27 @@
+# --- Build Gradle / Android ---
+build/
+.gradle/
+.kotlin/
+.cxx
+.externalNativeBuild
+/captures
+*.iml
+
+# --- Reglages locaux de l'IDE ---
+/.idea/
+.DS_Store
+
+# --- Chemins locaux (sdk.dir) et mots de passe de signature ---
+local.properties
+
+# --- Cles de signature : jamais dans le depot, meme si le keystore vit ailleurs ---
+*.jks
+*.keystore
+key.properties
+keystore.properties
+
+# --- Sorties signees ecrites par Android Studio ---
+/app/release/
+/app/debug/
+*.apk
+*.aab

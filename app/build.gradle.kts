@@ -35,9 +35,11 @@ val pinnedVersionCode: Int? =
         ?.trim()?.takeIf { it.isNotEmpty() }?.toIntOrNull()
 
 val autoVersionCode: Int = pinnedVersionCode ?: run {
-    val epoch = java.time.LocalDateTime.of(2020, 1, 1, 0, 0)
-        .toEpochSecond(java.time.ZoneOffset.UTC)
-    ((java.time.Instant.now().epochSecond - epoch) / 60).toInt()
+    // 1577836800000 = 2020-01-01T00:00:00Z en millisecondes.
+    // On evite java.time : dans un script Gradle Kotlin, `java` designe
+    // l'extension du plugin Java sur Project, donc `java.time.X` ne compile pas.
+    val epochMs = 1_577_836_800_000L
+    ((System.currentTimeMillis() - epochMs) / 60_000L).toInt()
 }
 
 android {

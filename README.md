@@ -9,13 +9,12 @@ Entièrement **hors ligne**. Une seule permission (`VIBRATE`), aucun accès
 réseau, aucune télémétrie : rien ne quitte le téléphone tant que tu n'appuies
 pas toi-même sur « Partager ».
 
-<!-- Captures d'écran : déposer les PNG dans docs/screenshots/ puis décommenter
 <p align="center">
-  <img src="docs/screenshots/match.png"    width="30%" alt="Match en cours">
-  <img src="docs/screenshots/rotations.png" width="30%" alt="Bilan par rotation">
-  <img src="docs/screenshots/timeline.png" width="30%" alt="Chronologie">
+  <img src="docs/screenshots/match.png"     width="30%" alt="Écran de match : terrain, rotation et saisie du point">
+  <img src="docs/screenshots/rotations.png" width="30%" alt="Bilan par rotation, au service et en réception">
+  <img src="docs/screenshots/timeline.png"  width="30%" alt="Chronologie horodatée du match">
 </p>
--->
+<p align="center"><sub>Écran de match · bilan par rotation · chronologie</sub></p>
 
 ---
 
@@ -235,5 +234,26 @@ Trois dépendances seulement : `androidx.core:core-ktx`,
 
 ## Licence
 
-<!-- TODO : choisir une licence, ajouter le fichier LICENSE et remplacer cette ligne. -->
-Licence à définir.
+**GNU General Public License v3.0 ou ultérieure** — texte intégral dans
+[LICENSE](LICENSE).
+
+En clair : tu peux utiliser, étudier, modifier et redistribuer ce code, y
+compris dans un cadre commercial, à condition que tout travail dérivé reste
+sous la même licence et que son code source soit mis à disposition.
+
+```
+Copyright (C) 2026 BlackyFox
+
+Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le
+modifier selon les termes de la GNU General Public License telle que publiée
+par la Free Software Foundation, soit la version 3 de la licence, soit (à
+votre choix) toute version ultérieure.
+
+Ce programme est distribué dans l'espoir qu'il sera utile, mais SANS AUCUNE
+GARANTIE, ni explicite ni implicite, y compris les garanties de
+commercialisation ou d'adaptation dans un but spécifique. Consultez la GNU
+General Public License pour plus de détails.
+
+Vous devriez avoir reçu une copie de la GNU General Public License avec ce
+programme. Si ce n'est pas le cas, voir <https://www.gnu.org/licenses/>.
+```

@@ -1,13 +1,19 @@
-# Volley Scorer
+<p align="center">
+  <img src="docs/banner.png" width="100%" alt="Volley Scorer — le score, les rotations et le libéro, suivis tout seuls">
+</p>
 
-Application Android de comptage de points de volley-ball, pensée pour la
-marque de table : saisie en un ou deux appuis, rotations et libéro suivis
-automatiquement, et exports horodatés pour poser un overlay de score sur la
-vidéo du match en post-production.
+<p align="center">
+  <a href="LICENSE"><img alt="Licence GPL-3.0-or-later" src="https://img.shields.io/badge/licence-GPL--3.0--or--later-2fbf71?style=flat-square"></a>
+  <img alt="Android 7.0 et plus" src="https://img.shields.io/badge/Android-7.0%2B-4a9eff?style=flat-square&logo=android&logoColor=white">
+  <img alt="Kotlin 2.2.10" src="https://img.shields.io/badge/Kotlin-2.2.10-c084fc?style=flat-square&logo=kotlin&logoColor=white">
+  <img alt="Fonctionne hors ligne" src="https://img.shields.io/badge/hors%20ligne-100%25-f5a524?style=flat-square">
+</p>
 
-Entièrement **hors ligne**. Une seule permission (`VIBRATE`), aucun accès
-réseau, aucune télémétrie : rien ne quitte le téléphone tant que tu n'appuies
-pas toi-même sur « Partager ».
+<p align="center">
+  Comptage de points de volley-ball pensé pour la marque de table : saisie en un ou deux appuis,<br>
+  rotations et libéro suivis automatiquement, et exports horodatés pour poser un overlay<br>
+  de score sur la vidéo du match en post-production.
+</p>
 
 <p align="center">
   <img src="docs/screenshots/match.png"     width="30%" alt="Écran de match : terrain, rotation et saisie du point">
@@ -43,61 +49,10 @@ pas toi-même sur « Partager ».
 
 ---
 
-## Installer
+## Installation
 
-Pas encore sur le Play Store. En attendant, compile le projet ou récupère un
-APK dans les *Releases* du dépôt.
-
-### Compiler
-
-**Prérequis** : Android Studio récent et un JDK 17+ (Android Studio embarque le
-sien, rien d'autre à installer).
-
-1. Android Studio → **Open** → choisir le dossier du projet
-2. Laisser la synchronisation Gradle se terminer — elle télécharge Gradle 9.6.0,
-   le plugin Android 9.5.3 et le SDK 36 au premier lancement
-3. **Run ▶** téléphone branché, ou **Build → Build APK(s)**
-
-En ligne de commande :
-
-```bash
-./gradlew assembleDebug      # APK de debug, signé avec la clé de debug
-./gradlew installDebug       # compile et installe sur l'appareil branché
-```
-
-Le SDK Android doit être trouvable : variable `ANDROID_HOME`, ou un fichier
-`local.properties` à la racine contenant `sdk.dir=/chemin/vers/Sdk`.
-
-### Build de release signé
-
-Créer une clé, **en dehors du dépôt** :
-
-```bash
-keytool -genkey -v -keystore ~/volley-upload.jks -keyalg RSA -keysize 2048 \
-        -validity 10000 -alias UPLOAD
-```
-
-Puis renseigner `local.properties` — fichier ignoré par Git. **Ne jamais écrire
-de mot de passe dans `build.gradle.kts`.**
-
-```properties
-volley.keystore.file=/chemin/vers/volley-upload.jks
-volley.keystore.password=...
-volley.key.alias=UPLOAD
-volley.key.password=...
-```
-
-Les variables d'environnement `VOLLEY_KEYSTORE_FILE`, `VOLLEY_KEYSTORE_PASSWORD`,
-`VOLLEY_KEY_ALIAS` et `VOLLEY_KEY_PASSWORD` fonctionnent aussi, et prennent le
-relais si `local.properties` est absent — pratique en CI.
-
-```bash
-./gradlew assembleRelease    # APK signé
-./gradlew bundleRelease      # AAB pour le Play Store
-```
-
-Sans clé configurée, le build de release se fait quand même mais n'est pas
-signé. R8 et la réduction des ressources sont actifs en release.
+**Bientôt sur le Google Play Store.** La publication est en cours ; cette
+section portera le lien dès que l'application sera en ligne.
 
 ---
 

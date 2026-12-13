@@ -13,6 +13,33 @@ fun signingProp(propKey: String, envKey: String): String? =
     localProps.getProperty(propKey)?.takeIf { it.isNotBlank() }
         ?: System.getenv(envKey)?.takeIf { it.isNotBlank() }
 
+/*
+ * versionCode : la Play Console refuse tout envoi dont le code a deja servi, et
+ * un numero fige a la main finit toujours par etre oublie. On le derive donc du
+ * moment du build : le nombre de minutes ecoulees depuis le 1er janvier 2020 UTC.
+ *
+ *   - il augmente tout seul, strictement, a chaque minute ;
+ *   - il vaut environ 3 660 000 fin 2026, pour un plafond Google de 2 100 000 000,
+ *     soit de quoi tenir pres de quatre mille ans ;
+ *   - deux builds lances dans la meme minute partagent le meme code : relancer
+ *     une minute plus tard suffit, et cela ne concerne pas un envoi au Store.
+ *
+ * Pour un build reproductible — rejouer exactement un envoi, ou un pipeline CI
+ * qui fixe lui-meme le numero — renseigner volley.versionCode dans
+ * local.properties, ou la variable d'environnement VOLLEY_VERSION_CODE.
+ *
+ * versionName reste manuel : c'est le numero que lisent les humains.
+ */
+val pinnedVersionCode: Int? =
+    (localProps.getProperty("volley.versionCode") ?: System.getenv("VOLLEY_VERSION_CODE"))
+        ?.trim()?.takeIf { it.isNotEmpty() }?.toIntOrNull()
+
+val autoVersionCode: Int = pinnedVersionCode ?: run {
+    val epoch = java.time.LocalDateTime.of(2020, 1, 1, 0, 0)
+        .toEpochSecond(java.time.ZoneOffset.UTC)
+    ((java.time.Instant.now().epochSecond - epoch) / 60).toInt()
+}
+
 android {
     namespace = "fr.volley.scorer"
     compileSdk = 36
@@ -21,7 +48,7 @@ android {
         applicationId = "fr.volley.scorer"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
+        versionCode = autoVersionCode
         versionName = "1.0"
     }
 

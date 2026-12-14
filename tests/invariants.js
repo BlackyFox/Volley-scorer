@@ -15,7 +15,7 @@ const MATCHES = Number(process.env.VS_FUZZ_MATCHES || 400);
 module.exports = function invariants(t) {
   const g = globalThis;
   const seen = {};              // on ne signale chaque type de violation qu'une fois
-  let points = 0, undos = 0, tos = 0, subs = 0, roundtrips = 0;
+  let points = 0, undos = 0, tos = 0, subs = 0, libSwaps = 0, roundtrips = 0;
 
   function bad(tag, info) {
     if (seen[tag]) { seen[tag].n++; return; }
@@ -24,13 +24,21 @@ module.exports = function invariants(t) {
 
   function check(m) {
     const d = g.derive();
-    const lib = g.liberoId();
+    const libs = (d.libRules && d.libRules.libs) || [];
     const p = d.positions || [];
 
     if (p.length === 6) {
       if (new Set(p).size !== 6) bad('deux fois le meme joueur sur le terrain', m);
-      if (lib != null && [1, 2, 3].includes(p.indexOf(lib))) bad('libero en zone avant', m);
-      if (lib != null && d.serve === 'us' && p[0] === lib) bad('libero au service', m);
+      // Aucun des liberos declares ne doit passer devant ni servir.
+      libs.forEach(lb => {
+        if ([1, 2, 3].includes(p.indexOf(lb))) bad('libero en zone avant', m);
+        if (d.serve === 'us' && p[0] === lb) bad('libero au service', m);
+      });
+      const surTerrain = libs.filter(lb => p.indexOf(lb) >= 0);
+      if (surTerrain.length > 1) bad('deux liberos sur le terrain a la fois', m);
+      if (surTerrain.length === 1 && d.libRules && surTerrain[0] !== d.libRules.lib) {
+        bad('le libero de reserve est sur le terrain', m);
+      }
       for (const id of p) if (!g.S.cfg.players.some(q => q.id === id)) bad('joueur inconnu sur le terrain', m);
     }
     if (!(d.rot >= 0 && d.rot <= 5)) bad('rotation hors de 0-5', Object.assign({ rot: d.rot }, m));
@@ -91,8 +99,8 @@ module.exports = function invariants(t) {
     const r = rnd();
     if (r < 0.47) { g.scorePoint(rnd() < 0.25 ? 'our_error' : 'opp_point', null, Date.now()); return true; }
     if (r < 0.60) { g.scorePoint('opp_error', null, Date.now()); return true; }
-    const lib = g.liberoId();
-    const oc = (d.positions || []).filter(x => x != null && x !== lib);
+    const libsNow = (d.libRules && d.libRules.libs) || [];
+    const oc = (d.positions || []).filter(x => x != null && libsNow.indexOf(x) < 0);
     const pid = oc.length ? oc[Math.floor(rnd() * oc.length)] : null;
     if (pid && rnd() < 0.10 && g.canAce(d, pid)) { g.scorePoint('ace', pid, Date.now()); return true; }
     g.scorePoint(rnd() < 0.7 ? 'attack' : 'block', pid, Date.now());
@@ -102,6 +110,7 @@ module.exports = function invariants(t) {
   for (let m = 0; m < MATCHES; m++) {
     const rnd = rng(m * 7919 + 13);
     setupMatch({
+      liberos: (m % 2 === 0) ? 2 : 1,     // la moitie des matchs avec deux liberos
       firstServe: rnd() < 0.5 ? 'us' : 'them',
       ourSide: rnd() < 0.5 ? 'left' : 'right',
       startServerId: [1, 2, 3, 4, 5, 6][Math.floor(rnd() * 6)]
@@ -115,6 +124,16 @@ module.exports = function invariants(t) {
         g.startTO(rnd() < 0.5 ? 'us' : 'them');
         if (rnd() < 0.85) g.endTO();
         tos++; check({ match: m, apres: 'temps mort' });
+      }
+
+      if (rnd() < 0.010) {                       // bascule de libero, via les boutons reels
+        g.S.subOut = null;
+        const hl = g.sheetSub(g.derive());
+        const sel = [...hl.matchAll(/data-a="libsel" data-id="(\d+)"/g)].map(x => Number(x[1]));
+        if (sel.length > 1) {
+          g.push({ k: 'lib', id: sel[Math.floor(rnd() * sel.length)] });
+          libSwaps++; check({ match: m, apres: 'bascule libero' });
+        }
       }
 
       if (rnd() < 0.014) {                       // remplacement, via les boutons reels
@@ -168,6 +187,6 @@ module.exports = function invariants(t) {
 
   const tags = Object.keys(seen);
   t.ok(tags.length === 0, `fuzzer : ${MATCHES} matchs, ${points} points, ${undos} annulations, ` +
-       `${tos} temps morts, ${subs} remplacements, ${roundtrips} allers-retours JSON`,
+       `${tos} temps morts, ${subs} remplacements, ${libSwaps} bascules de libero, ${roundtrips} allers-retours JSON`,
        tags.map(k => `${k} (x${seen[k].n}) ex. ${JSON.stringify(seen[k].first)}`).join('\n      '));
 };

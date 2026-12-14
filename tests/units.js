@@ -60,6 +60,52 @@ module.exports = function units(t) {
   t.ok(!entrants.includes(7), 'libero : absent de la liste "qui entre"');
   t.ok(entrants.includes(8) || entrants.includes(9), 'libero : les vrais remplacants restent proposes');
 
+  // ---------- second libero ----------
+  setupMatch({ liberos: 2 });
+  t.eq(g.liberoIds(), [7, 10], 'liberos : les deux sont retenus');
+  t.eq(g.derive().libRules.lib, 7, 'liberos : le premier est en jeu par defaut');
+  // un troisieme est retrograde plutot que refuse
+  g.S.cfg.players.push({ id: 11, num: '15', name: 'Libero3', role: 'L' });
+  g.normalizeCfg();
+  t.eq(g.liberoIds(), [7, 10], 'liberos : un troisieme est retrograde');
+  t.eq(g.pl(11).role, '', 'liberos : le troisieme perd son poste');
+
+  setupMatch({ liberos: 2 });
+  let gl = 0;
+  while (!(g.derive().positions || []).includes(7) && gl++ < 40) g.scorePoint('opp_point', null, Date.now());
+  const posAvantLib = g.derive().positions.slice();
+  const slotLib = posAvantLib.indexOf(7);
+  const couvert = g.derive().liberoFor;
+  g.push({ k: 'lib', id: 10 });
+  const posApresLib = g.derive().positions;
+  t.eq(posApresLib.indexOf(10), slotLib, 'liberos : le remplacant prend exactement la place');
+  t.ok(!posApresLib.includes(7), 'liberos : le sortant quitte le terrain');
+  t.ok(posApresLib.every((v, i) => i === slotLib || v === posAvantLib[i]), 'liberos : le reste du terrain ne bouge pas');
+  t.eq(g.derive().liberoFor, couvert, 'liberos : le central couvert est preserve');
+
+  // aucun des deux ne doit pouvoir entrer comme joueur de champ
+  g.S.subOut = 3;
+  const insLib = [...g.sheetSub(g.derive()).matchAll(/data-a="subin" data-id="(\d+)"/g)].map(m => Number(m[1]));
+  g.S.subOut = null;
+  t.ok(!insLib.includes(7) && !insLib.includes(10), 'liberos : aucun des deux n est proposable a l entree');
+
+  // le selecteur n apparait qu a partir de deux
+  g.S.subOut = null;
+  const swap2 = [...g.sheetSub(g.derive()).matchAll(/data-a="libsel" data-id="(\d+)"/g)].map(m => Number(m[1]));
+  t.eq(swap2, [7, 10], 'liberos : le selecteur propose les deux');
+  setupMatch({ liberos: 1 });
+  g.S.subOut = null;
+  const swap1 = [...g.sheetSub(g.derive()).matchAll(/data-a="libsel"/g)];
+  t.eq(swap1.length, 0, 'liberos : pas de selecteur avec un seul libero');
+
+  // le choix survit au changement de set
+  setupMatch({ liberos: 2 });
+  g.push({ k: 'lib', id: 10 });
+  let gs = 0;
+  while (!g.derive().setOver && gs++ < 400) g.scorePoint(gs % 3 ? 'attack' : 'opp_point', g.derive().positions[2], Date.now());
+  g.nextSet();
+  t.eq(g.derive().libRules.lib, 10, 'liberos : le choix persiste au set suivant');
+
   // ---------- ace reserve au joueur en P1 quand on sert ----------
   setupMatch();
   const d0 = g.derive();

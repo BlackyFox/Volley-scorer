@@ -87,11 +87,13 @@ function setupMatch(opts) {
     { id: 8, num: '3',  name: 'Banc1',    role: 'R4' },
     { id: 9, num: '2',  name: 'Banc2',    role: 'R4' }
   ];
+  // La regle autorise deux liberos sur la feuille, un seul en jeu.
+  if (o.liberos === 2) g.S.cfg.players.push({ id: 10, num: '14', name: 'Libero2', role: 'L' });
   g.S.cfg.firstServe = o.firstServe || 'us';
   g.S.cfg.ourSide = o.ourSide || 'left';
   g.S.cfg.startServerId = o.startServerId || 1;
   g.S.cfg.liberoAuto = o.liberoAuto !== false;
-  g.S.nextId = 10;
+  g.S.nextId = 11;
   g.normalizeCfg();
   g.S.events = [];
   g.push(g.makeSetEvent(o.t0 || Date.parse('2026-01-01T20:00:00Z'), g.S.cfg.firstServe, false));

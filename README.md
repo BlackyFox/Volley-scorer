@@ -34,6 +34,9 @@
 - Rotation horaire suivie automatiquement, au gain du service uniquement.
 - Libéro automatique : il entre pour le central dès que celui-ci passe en zone
   arrière et perd le service, il ressort quand la rotation le ramènerait devant.
+- Deux libéros sur la feuille, comme l'autorise la règle, et un seul en jeu. La
+  bascule de l'un à l'autre se fait depuis le bouton Rempl., à tout moment, et
+  ne consomme pas de remplacement.
 - Temps morts : démarrage, fin, et décompte de ce qui reste par équipe.
 - Compteur de remplacements par set, affiché sur le bouton et rappelé dans la
   feuille. Il alerte au-delà du quota mais ne bloque jamais.
@@ -156,6 +159,8 @@ après coup.
 
 - Rotation horaire au gain du service uniquement (side-out)
 - Libéro automatique, entrée et sortie selon la rotation du central couvert
+- Deux libéros déclarables, un seul sur le terrain ; ni l'un ni l'autre ne peut
+  entrer comme joueur de champ, ni passer en zone avant, ni servir
 - Ace réservé au joueur effectivement en P1 quand l'équipe sert
 - Service alterné à chaque set indépendamment du vainqueur, avec inversion
   manuelle pour le tirage au sort du set décisif
@@ -170,12 +175,36 @@ déclenchent la bascule automatique du libéro.
 
 ---
 
-## À venir
+## Tests
 
-- [ ] **Second libéro.** La règle en autorise deux sur la feuille de match, un
-      seul en jeu. Aujourd'hui `normalizeCfg()` ne retient que le premier rôle
-      `L` et retire silencieusement celui du second, et `liberoId()` n'en
-      connaît qu'un : la bascule automatique ne couvrirait que lui.
+Le moteur de jeu se teste sans navigateur, sans Android et sans aucune
+dépendance :
+
+```bash
+node tests/run.js
+```
+
+**Tests ciblés** — une quarantaine de cas dont les valeurs attendues sont
+calculées à la main : formats de durée et de taille, doublons de numéro,
+exclusion des libéros des remplacements, bascule entre les deux, compteur de
+remplacements, séries de
+points, rotation, alternance du service et des côtés, aller-retour JSON.
+
+**Fuzzer** — 400 matchs joués au hasard, près de 69 000 points, temps morts et
+remplacements compris, avec vérification après chaque action des règles qui ne
+doivent jamais être violées : jamais deux fois le même joueur sur le terrain,
+libéro jamais en zone avant ni au service, rotation d'un seul cran et seulement
+au side-out, annulation exacte au bit près, sets clos conformément aux règles.
+
+Deux détails qui font la valeur de l'ensemble. Les remplacements du fuzzer sont
+tirés des boutons que `sheetSub()` produit réellement, donc seuls les gestes
+qu'un doigt peut faire sont testés. Et le moteur n'est pas recopié dans les
+tests : il est extrait de `app.html` à chaque exécution, si bien qu'aucun test
+ne peut passer sur une copie périmée.
+
+Les graines sont déterministes — un échec en intégration continue se rejoue à
+l'identique en local. `VS_FUZZ_MATCHES=2000 node tests/run.js` pour une passe
+plus longue.
 
 ---
 

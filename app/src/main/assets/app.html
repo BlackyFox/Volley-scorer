@@ -200,6 +200,8 @@ h2.vt{margin:0;padding:14px 14px 10px;font-size:20px}
 .setrow .sr em{color:var(--us);font-style:normal;font-weight:800}
 .setrow .sr u{color:var(--them);text-decoration:none;font-weight:800}
 .setsep span{color:var(--dim2);font-weight:500}
+.libswap{margin:0 0 13px;padding:0 0 13px;border-bottom:1px solid var(--line)}
+.libswap .lbl{font-size:10px;font-weight:700;letter-spacing:.08em;color:var(--dim2);margin:0 0 7px}
 .plrow .onfield{width:26px;flex:none;text-align:center;font-size:10px;font-weight:800;color:var(--us);letter-spacing:.04em}
 .plrow .onfield.bench{color:var(--dim2)}
 .plrow select.role{width:68px;flex:none;padding:10px 4px;font-size:13px;font-weight:800;text-align:center;text-align-last:center;color:var(--dim2)}
@@ -460,6 +462,9 @@ function sanitizeEvents(raw){
         var lid = e.libId==null ? null : Number(e.libId);
         se.libId = (lid!=null && Number.isInteger(lid) && lid>0) ? lid : null;
       }
+      if(Array.isArray(e.libIds)){
+        se.libIds = e.libIds.slice(0,2).map(Number).filter(function(x){ return Number.isInteger(x) && x>0; });
+      }
       if(Array.isArray(e.midIds)){
         se.midIds = e.midIds.slice(0,12).map(Number).filter(function(n){ return Number.isInteger(n) && n>0; });
       }
@@ -471,6 +476,9 @@ function sanitizeEvents(raw){
       out.push({ k:'toe', t:t });
     } else if(e.k==='hl'){
       out.push({ k:'hl', t:t });
+    } else if(e.k==='lib'){
+      var lbNew = Number(e.id);
+      if(Number.isInteger(lbNew) && lbNew>0) out.push({ k:'lib', t:t, id:lbNew });
     }
   }
   return out;
@@ -522,7 +530,7 @@ function normalizeCfg(){
   S.cfg.tieAt = S.cfg.setsMax;
 
   var rawPl = Array.isArray(S.cfg.players) ? S.cfg.players.slice(0,30) : [];
-  var seen = {}, cleanPl = [], libSeen = false, maxId = 0;
+  var seen = {}, cleanPl = [], libSeen = 0, maxId = 0;
   for(var i=0;i<rawPl.length;i++){
     var p = rawPl[i];
     if(!p || typeof p!=='object') continue;
@@ -531,7 +539,7 @@ function normalizeCfg(){
     seen[id] = 1;
     if(id > maxId) maxId = id;
     var rl = cleanRole(p.role);
-    if(rl==='L'){ if(libSeen) rl=''; else libSeen=true; }
+    if(rl==='L'){ if(libSeen>=2) rl=''; else libSeen++; }   // deux liberos au maximum
     cleanPl.push({
       id: id,
       num: String(p.num==null ? '' : p.num).trim().slice(0,8),
@@ -605,10 +613,17 @@ function pl(id){
   return {id:id,num:'?',name:'?'};
 }
 function target(setNo){ return setNo >= S.cfg.tieAt ? 15 : 25; }
-function liberoId(){
-  for(var i=0;i<S.cfg.players.length;i++) if(S.cfg.players[i].role==='L') return S.cfg.players[i].id;
-  return null;
+/* La regle autorise deux liberos sur la feuille de match, un seul en jeu a la
+   fois. liberoIds() les rend dans l'ordre de la feuille ; liberoId() reste le
+   premier, c'est le defaut tant qu'aucun changement n'a ete demande. */
+function liberoIds(){
+  var out = [];
+  for(var i=0;i<S.cfg.players.length && out.length<2;i++){
+    if(S.cfg.players[i].role==='L') out.push(S.cfg.players[i].id);
+  }
+  return out;
 }
+function liberoId(){ var a = liberoIds(); return a.length ? a[0] : null; }
 function midIds(){
   return S.cfg.players.filter(function(p){return p.role==='C';}).map(function(p){return p.id;});
 }
@@ -648,9 +663,16 @@ function playerUsedInMatch(pid){
   return false;
 }
 function currentLibRules(e){
+  // libIds n'existe que depuis l'ajout du second libero : les matchs enregistres
+  // avant ne portent que libId, on les relit sans perdre leur libero.
+  var libs;
+  if(e && Array.isArray(e.libIds))      libs = e.libIds.slice(0,2);
+  else if(e && 'libId' in e)            libs = (e.libId!=null) ? [e.libId] : [];
+  else                                  libs = liberoIds();
   return {
     auto: (e && typeof e.liberoAuto==='boolean') ? e.liberoAuto : !!S.cfg.liberoAuto,
-    lib:  (e && 'libId' in e) ? e.libId : liberoId(),
+    lib:  libs.length ? libs[0] : null,
+    libs: libs,
     mids: (e && Array.isArray(e.midIds)) ? e.midIds : midIds()
   };
 }
@@ -662,6 +684,7 @@ function makeSetEvent(t, serve, auto1){
     serve: cleanTeam(serve),
     liberoAuto: !!S.cfg.liberoAuto,
     libId: liberoId(),
+    libIds: liberoIds(),
     midIds: midIds()
   };
   if(auto1) ev.auto1 = true;
@@ -726,6 +749,8 @@ function derive(){
   var hlSeen = 0;
   var startOrder = startingOrder();
   var libRules = currentLibRules(null);
+  var actingLib = null;        // libero designe en jeu, pose par un evenement 'lib'
+  function applyActing(){ if(actingLib!=null && libRules.libs.indexOf(actingLib)>=0) libRules.lib = actingLib; }
   var cur = { no:1, us:0, them:0, order:startOrder.slice(), serve:S.cfg.firstServe, done:false, winner:null, points:0, toUsed:{us:0,them:0}, subUsed:0, t0:null, tLast:null, justSwitched:false };
   st.order = startOrder.slice();
   st.serve = S.cfg.firstServe;
@@ -747,6 +772,7 @@ function derive(){
       if(!cur.done && (cur.us||cur.them)) closeSet();
       var sOrd = (Array.isArray(e.order) && e.order.length===6) ? e.order : startOrder;
       libRules = currentLibRules(e);
+      applyActing();           // le libero choisi reste en jeu d'un set a l'autre
       cur = { no:(st.sets.length+1), us:0, them:0, order:sOrd.slice(), serve:cleanTeam(e.serve), done:false, winner:null, points:0, toUsed:{us:0,them:0}, subUsed:0, t0:e.t, tLast:e.t, justSwitched:false };
       st.toOpen = null;
       st.order = cur.order.slice(); st.rot = 0; st.serve = cur.serve; st.liberoFor = null;
@@ -809,6 +835,25 @@ function derive(){
       continue;
     }
 
+    if(e.k==='lib'){
+      // Changement du libero en jeu. Un seul des deux est sur le terrain a la
+      // fois : si le sortant y est, l'entrant prend exactement sa place, sans
+      // toucher au central qu'il couvre.
+      var want = Number(e.id);
+      if(libRules.libs.indexOf(want)>=0 && want!==libRules.lib){
+        var fromLib = libRules.lib;
+        var fk = (fromLib!=null) ? st.order.indexOf(fromLib) : -1;
+        if(fk>=0) st.order[fk] = want;
+        actingLib = want;
+        libRules = { auto:libRules.auto, lib:want, libs:libRules.libs, mids:libRules.mids };
+        libSync(st, libRules);
+        st.rows.push({k:'lib', t:e.t, from:fromLib, to:want, onCourt:(fk>=0), setNo:cur.no,
+                      us:cur.us, them:cur.them, setsUs:st.setsUs, setsThem:st.setsThem,
+                      ourSide:sideAt(cur.no,cur.us,cur.them), idx:i});
+      }
+      continue;
+    }
+
     if(e.k==='hl'){            // moment fort : un simple marqueur de temps
       st.rows.push({k:'hl', t:e.t, setNo:cur.no, us:cur.us, them:cur.them,
                     setsUs:st.setsUs, setsThem:st.setsThem,
@@ -867,6 +912,7 @@ function derive(){
   st.positions = positionsFrom(st.order, st.rot);
   st.curSet = cur;
   st.libRules = libRules;
+  st.libs = libRules.libs;
   st.subUsed = cur.subUsed || 0;
   st.subLeft = Math.max(0, S.cfg.subPerSet - st.subUsed);
   st.toUsed = cur.toUsed;
@@ -1173,6 +1219,10 @@ function lastEvent(d){
   if(r.k==='to')  return { cls:'other', ico:'\u23F1', txt:'Temps mort', sub:(r.team==='us'?esc(teamName()):esc(oppName())), us:r.us, them:r.them };
   if(r.k==='toe') return { cls:'other', ico:'\u25B6', txt:'Reprise du jeu', sub:Math.round(r.dur)+' s', us:r.us, them:r.them };
   if(r.k==='sub') return { cls:'other', ico:'\u21C4', txt:'Remplacement', sub:'#'+esc(pl(r.out).num)+' sort, #'+esc(pl(r.in).num)+' entre', us:r.us, them:r.them };
+  if(r.k==='lib') return { cls:'other', ico:'↻', txt:'Changement de libero',
+                           sub:(r.from!=null && pl(r.from) ? '#'+esc(pl(r.from).num)+' → ' : '')
+                               +(pl(r.to) ? '#'+esc(pl(r.to).num)+' '+esc(pl(r.to).name) : ''),
+                           us:r.us, them:r.them };
   if(r.k==='set') return { cls:'other', ico:'\u25B6', txt:'Debut du set '+Number(r.setNo), sub:'', us:0, them:0 };
   return null;
 }
@@ -1262,19 +1312,28 @@ function sheetSub(d){
   // est automatique. L'inscrire comme joueur de champ le ferait tourner en zone
   // avant puis jusqu'au service, et il cesserait d'etre couvert par liberoFor,
   // ce qui fausserait aussi le bilan par rotation.
-  var libId = liberoId();
-  var bench = S.cfg.players.filter(function(p){ return onField.indexOf(p.id)<0 && p.id!==d.liberoFor && p.id!==libId; });
-  var libOnly = (!bench.length && libId!=null && onField.indexOf(libId)<0 && libId!==d.liberoFor);
+  var libList = (d.libRules && d.libRules.libs) ? d.libRules.libs : liberoIds();
+  var libId = d.libRules ? d.libRules.lib : liberoId();
+  var bench = S.cfg.players.filter(function(p){ return onField.indexOf(p.id)<0 && p.id!==d.liberoFor && libList.indexOf(p.id)<0; });
+  var libOnly = (!bench.length && libList.some(function(x){ return onField.indexOf(x)<0 && x!==d.liberoFor; }));
   var autoLibId = (d.liberoFor!=null && d.libRules && d.libRules.auto) ? d.libRules.lib : null;
   var h = '<div class="scrim" data-a="close"><div class="sheet" data-stop="1">';
   h += '<h3>Remplacement</h3>';
+  if(libList.length > 1){
+    h += '<div class="libswap"><div class="lbl">LIBERO EN JEU</div><div class="seg">';
+    libList.forEach(function(id){
+      var lp = pl(id); if(!lp) return;
+      h += '<button data-a="libsel" data-id="'+id+'" class="'+(id===libId?'on':'')+'">#'+esc(lp.num)+' '+esc(lp.name)+'</button>';
+    });
+    h += '</div><p class="hint" style="margin:8px 0 0">Un seul libero sur le terrain a la fois. Le second attend sur le banc et ne compte pas comme remplacement.</p></div>';
+  }
   if(S.cfg.subPerSet>0){
     h += d.subLeft>0
       ? '<p class="hint">'+d.subUsed+' remplacement'+(d.subUsed>1?'s':'')+' dans ce set \u00b7 '+d.subLeft+' restant'+(d.subLeft>1?'s':'')+' sur '+S.cfg.subPerSet+'.</p>'
       : '<p class="hint warn">Limite de '+S.cfg.subPerSet+' remplacements atteinte pour ce set. L\'application ne bloque pas, mais l\'arbitre peut le refuser.</p>';
   }
   if(!bench.length){ h += '<p class="hint">' + (libOnly
-      ? 'Seul le libero est encore disponible, et il ne peut pas entrer comme joueur de champ : sa bascule avec le central est geree toute seule. Ajoute un remplacant dans la config.'
+      ? 'Il ne reste que le ou les liberos, et un libero ne peut pas entrer comme joueur de champ : sa bascule avec le central est geree toute seule. Ajoute un remplacant dans la config.'
       : 'Aucun joueur sur le banc. Ajoute des joueurs dans la config.') + '</p>'; }
   else if(S.subOut==null){
     h += '<p class="hint">1/2 — qui sort ?</p>';
@@ -1499,10 +1558,14 @@ function viewConfig(d){
   h += '<div class="card"><h4>Libero automatique</h4>';
   h += '<button class="togg'+(S.cfg.liberoAuto?' on':'')+'" data-a="libauto"><span class="sw"><i></i></span>';
   h += '<span>Le libero entre pour le central passe en zone arriere, et ressort quand celui-ci doit revenir devant</span></button>';
-  var lbId = liberoId(), mdIds = midIds();
+  var lbIds = liberoIds(), lbId = lbIds.length?lbIds[0]:null, mdIds = midIds();
   if(!lbId) h += '<p class="hint" style="margin:9px 0 0;color:var(--warn)">Aucun joueur marque <b>L</b> : les remplacements restent manuels.</p>';
   else if(!mdIds.length) h += '<p class="hint" style="margin:9px 0 0;color:var(--warn)">Marque au moins un <b>C</b> (central) pour que la bascule se declenche.</p>';
-  else h += '<p class="hint" style="margin:9px 0 0">Libero #'+esc(pl(lbId).num)+' · centraux '+mdIds.map(function(i){return '#'+esc(pl(i).num);}).join(', ')+'. Le bouton Rempl. du match reste la pour les autres postes.</p>';
+  else {
+    h += '<p class="hint" style="margin:9px 0 0">Libero'+(lbIds.length>1?'s':'')+' '+lbIds.map(function(i){return '#'+esc(pl(i).num);}).join(' et ')+' · centraux '+mdIds.map(function(i){return '#'+esc(pl(i).num);}).join(', ')+'. Le bouton Rempl. du match reste la pour les autres postes.</p>';
+    if(lbIds.length>1) h += '<p class="hint" style="margin:6px 0 0">Deux liberos declares : le premier entre en jeu, et le bouton Rempl. du match permet de basculer sur l\'autre a tout moment. La feuille en autorise deux, le terrain un seul.</p>';
+    else h += '<p class="hint" style="margin:6px 0 0;color:var(--dim2)">Tu peux marquer un second joueur <b>L</b> : la regle autorise deux liberos sur la feuille, un seul en jeu.</p>';
+  }
   h += '</div>';
 
   var tUsCfg = teamName(), tOppCfg = oppName();
@@ -1740,6 +1803,15 @@ function viewTimeline(d){
       h += '<div class="ev sub"><span class="tc mono">'+tcShort(secOf(r.t))+'</span><div class="bd"><div class="t1">⇄ Remplacement</div><div class="t2">#'+esc(o.num)+' sort · #'+esc(n.num)+' '+esc(n.name)+' entre</div></div></div>';
       return;
     }
+    if(r.k==='lib'){
+      var lf = r.from!=null ? pl(r.from) : null, lt = pl(r.to);
+      h += '<div class="ev sub"><span class="tc mono">'+tcShort(secOf(r.t))+'</span><div class="bd"><div class="t1">↻ Changement de libero</div><div class="t2">'
+         + (lf ? '#'+esc(lf.num)+' sort · ' : '')
+         + (lt ? '#'+esc(lt.num)+' '+esc(lt.name)+' entre' : '')
+         + (r.onCourt ? '' : ' (hors terrain)')
+         + '</div></div></div>';
+      return;
+    }
     var lbl = PT_TYPES[r.type]? esc(PT_TYPES[r.type].label) : esc(r.type);
     var who = r.pid ? ('#'+esc(pl(r.pid).num)+' '+esc(pl(r.pid).name)) : (r.team==='us'? esc(teamName()) : esc(oppName()));
     var tCls = (r.team==='them') ? 'them' : 'us';
@@ -1801,6 +1873,11 @@ function buildJSON(d){
         o.libero_covers = r.liberoFor ? {num:pl(r.liberoFor).num, name:pl(r.liberoFor).name} : null;
       }
       if(r.k==='sub'){ o.out={num:pl(r.out).num,name:pl(r.out).name}; o.in={num:pl(r.in).num,name:pl(r.in).name}; }
+      if(r.k==='lib'){
+        o.libero_out = (r.from!=null && pl(r.from)) ? {num:pl(r.from).num, name:pl(r.from).name} : null;
+        o.libero_in  = pl(r.to) ? {num:pl(r.to).num, name:pl(r.to).name} : null;
+        o.score={us:r.us, them:r.them};
+      }
       if(r.k==='hl'){ o.highlight_nth=r.nth; o.score={us:r.us, them:r.them}; }
       if(r.k==='to'){ o.timeout_team=r.team; o.timeout_nth=r.nth; o.score={us:r.us, them:r.them}; }
       if(r.k==='toe'){ o.timeout_team=r.team; o.duration_sec=+r.dur.toFixed(1); o.score={us:r.us, them:r.them}; }
@@ -1843,6 +1920,12 @@ function buildCSV(d, withBom){
       rows.push(['remplacement'].concat(base, [
         csvText(tUs), csvText('#'+pl(r.out).num+' sort / #'+pl(r.in).num+' entre'),
         csvText(pl(r.in).num), csvText(pl(r.in).name), csvText(poste(pl(r.in).role).full),
+        '','', su, sth, '','','','','', side ]));
+    } else if(r.k==='lib'){
+      var lfc = r.from!=null ? pl(r.from) : null, ltc = pl(r.to);
+      rows.push(['changement_libero'].concat(base, [
+        csvText(tUs), csvText((lfc?('#'+lfc.num+' sort / '):'')+(ltc?('#'+ltc.num+' entre'):'')),
+        csvText(ltc?ltc.num:''), csvText(ltc?ltc.name:''), csvText(ltc?poste(ltc.role).full:''),
         '','', su, sth, '','','','','', side ]));
     } else if(r.k==='hl'){
       rows.push(['moment_fort'].concat(base, [
@@ -2193,6 +2276,11 @@ document.addEventListener('click', function(ev){
     case 'endto':   endTO(); break;
     case 'subout': S.subOut=Number(el.dataset.id); render(); break;
     case 'subback': S.subOut=null; render(); break;
+    case 'libsel': { var lsel=Number(el.dataset.id);
+                     var dl=derive();
+                     if(dl.libRules && lsel===dl.libRules.lib){ S.sheet=null; render(); break; }
+                     S.subOut=null; S.sheet=null; push({k:'lib', id:lsel});
+                     toast('Libero en jeu : #'+(pl(lsel)?pl(lsel).num:'?')); break; }
     case 'subin':  var o=S.subOut; S.subOut=null; S.sheet=null; push({k:'sub',out:o,in:Number(el.dataset.id)}); toast('Remplacement enregistre'); break;
     case 'serve':  S.cfg.firstServe=cleanTeam(el.dataset.v); save(); render(); break;
     case 'side':   S.cfg.ourSide=(el.dataset.v==='right'?'right':'left'); save(); render(); break;
@@ -2272,13 +2360,16 @@ document.addEventListener('click', function(ev){
   }
 });
 
-/* select de poste : un seul libero, et on recadre le serveur de depart */
+/* select de poste : deux liberos au maximum, et on recadre le serveur de depart */
 document.addEventListener('change', function(ev){
   var el = ev.target.closest('[data-a="prole"]'); if(!el) return;
   var pr = pl(Number(el.dataset.id));
   pr.role = cleanRole(el.value);
   if(pr.role==='L'){
-    S.cfg.players.forEach(function(q){ if(q.id!==pr.id && q.role==='L') q.role=''; });
+    // Au-dela de deux, le plus ancien repasse sans poste plutot que de refuser
+    // la saisie : on ne bloque jamais la feuille, on la recadre.
+    var otherLibs = S.cfg.players.filter(function(q){ return q.id!==pr.id && q.role==='L'; });
+    while(otherLibs.length >= 2) otherLibs.shift().role = '';
     if(S.cfg.startServerId===pr.id) S.cfg.startServerId=null;
   }
   var st6 = startingOrder();

@@ -211,6 +211,15 @@ h2.vt{margin:0;padding:14px 14px 10px;font-size:20px}
 .foot{text-align:center;font-size:11px;color:var(--dim2);margin:18px 0 6px;letter-spacing:.02em}
 .legend b{color:var(--dim)}
 .plrow .mv{width:32px;height:40px;flex:none;background:var(--panel2);border:1px solid var(--line);border-radius:9px;font-size:14px;color:var(--dim)}
+.plist{position:relative}
+.plrow .grip{width:30px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;
+  border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--dim2);
+  font-size:15px;line-height:1;cursor:grab;user-select:none;-webkit-user-select:none;
+  touch-action:none}
+.plrow .grip:active{cursor:grabbing;background:var(--line);color:var(--fg)}
+.plrow.dragging{position:relative;z-index:5;opacity:.97}
+.plrow.dragging .grip{background:var(--line);color:var(--fg)}
+.plrow.dragging>*{box-shadow:0 6px 18px rgba(0,0,0,.45)}
 .plrow .mv:active{background:var(--line)}
 .add{width:100%;padding:13px;border:1px dashed var(--line);border-radius:12px;color:var(--accent);font-weight:700;background:var(--panel2)}
 .seg{display:flex;gap:6px;background:var(--panel2);padding:4px;border-radius:12px;border:1px solid var(--line)}
@@ -1515,8 +1524,9 @@ function viewConfig(d){
 
   var sOrder = startingOrder();
   h += '<div class="card"><h4>Joueurs — ordre de rotation</h4>';
-  h += '<p class="hint" style="margin:-4px 0 11px">Saisis ta compo dans l\'ordre de rotation, puis le poste de chacun.</p>';
+  h += '<p class="hint" style="margin:-4px 0 11px">Saisis ta compo dans l\'ordre de rotation, puis le poste de chacun. Glisse la poignee ⠿ pour reordonner.</p>';
   var dupSet = dupNums();
+  h += '<div class="plist">';
   S.cfg.players.forEach(function(p){
     var k = sOrder.indexOf(p.id);
     var tag = p.role==='L' ? 'LIB' : (k>=0 ? 'P'+(k+1) : 'B');
@@ -1530,10 +1540,11 @@ function viewConfig(d){
     h += '<select class="role '+posteCls(p.role)+'" data-a="prole" data-id="'+p.id+'">';
     POSTES.forEach(function(o){ h += '<option value="'+o.k+'"'+(((p.role||'')===o.k)?' selected':'')+'>'+o.ab+'</option>'; });
     h += '</select>';
-    h += '<button class="mv" data-a="pup" data-id="'+p.id+'">↑</button>';
+    h += '<span class="grip" data-drag="'+p.id+'" title="Glisser pour deplacer">⠿</span>';
     h += '<button class="mv" data-a="pdel" data-id="'+p.id+'"'+(used?' disabled title="Joueur deja utilise dans ce match"':'')+'>✕</button>';
     h += '</div>';
   });
+  h += '</div>';
   var dupKeys = Object.keys(dupSet);
   h += '<p class="hint warn" id="dupwarn"'+(dupKeys.length?'':' hidden')+'>'+(dupKeys.length?esc(dupWarnText(dupKeys)):'')+'</p>';
   h += '<button class="add" data-a="padd">+ Ajouter un joueur</button>';
@@ -2293,9 +2304,6 @@ document.addEventListener('click', function(ev){
                      S.cfg.players=S.cfg.players.filter(function(p){return p.id!==pidDel;});
                      if(S.cfg.startServerId===pidDel) S.cfg.startServerId=null;
                      save(); render(); break; }
-    case 'pup':    var i=S.cfg.players.findIndex(function(p){return p.id===Number(el.dataset.id);});
-                   if(i>0){ var t=S.cfg.players[i-1]; S.cfg.players[i-1]=S.cfg.players[i]; S.cfg.players[i]=t; save(); render(); }
-                   break;
     case 'reset':  S.sheet=sheetReset; render(); break;
     case 'resetgo': S.sheet=null; S.pendingT=null; S.events=[]; S.video={t0:null,offset:0,prevT0:null,prevOffset:0}; S.pendingServe=null;
                    save(); S.view='match'; render(); buzz(25); toast('Nouveau match'); break;
@@ -2359,6 +2367,142 @@ document.addEventListener('click', function(ev){
     case 'pickjson': pickJson(); break;
   }
 });
+
+/* Glisser-deposer de l'ordre de rotation.
+   Le drag-and-drop HTML5 ne fonctionne pas au doigt : on passe par les
+   evenements pointeur, qui couvrent doigt, stylet et souris avec le meme code.
+   Le geste part d'une poignee dediee, sinon il entrerait en conflit avec la
+   saisie des champs et le select de poste.
+   On reordonne le DOM en direct et on ne touche au modele qu'au relacher :
+   un render() en cours de geste detruirait la ligne qu'on deplace. */
+(function(){
+  var drag = null;
+
+  function rowsOf(box){ return Array.prototype.slice.call(box.querySelectorAll('.plrow')); }
+
+  /* Renumerote P1..P6 / B / LIB pendant le geste, sans toucher au modele.
+     Meme regle que startingOrder() : les six premiers hors libero. */
+  function repaintTags(box){
+    var k = 0;
+    rowsOf(box).forEach(function(r){
+      var tagEl = r.querySelector('.onfield'); if(!tagEl) return;
+      var sel = r.querySelector('select.role');
+      var role = sel ? sel.value : '';
+      var tag, bench;
+      if(role === 'L'){ tag = 'LIB'; bench = true; }
+      else if(k < 6){ k++; tag = 'P' + k; bench = false; }
+      else { tag = 'B'; bench = true; }
+      tagEl.textContent = tag;
+      if(bench) tagEl.classList.add('bench'); else tagEl.classList.remove('bench');
+    });
+  }
+
+  /* On ne suppose pas QUI defile : selon la hauteur disponible c'est le
+     conteneur .scroll ou la fenetre elle-meme. On remonte au premier ancetre
+     reellement scrollable, et a defaut on bouge la fenetre. */
+  function scrollerOf(el){
+    for(var q = el.parentNode; q && q.nodeType === 1; q = q.parentNode){
+      if(q.scrollHeight > q.clientHeight + 2){
+        var ov = getComputedStyle(q).overflowY;
+        if(ov === 'auto' || ov === 'scroll') return q;
+      }
+    }
+    return null;
+  }
+
+  function bounds(){
+    var sc = drag.scroller;
+    if(sc){ var b = sc.getBoundingClientRect(); return { top:b.top, bottom:b.bottom, el:sc }; }
+    return { top:0, bottom:window.innerHeight, el:null };
+  }
+
+  function autoScroll(y){
+    var bb = bounds(), edge = 64, d = 0;
+    if(y < bb.top + edge)         d = -Math.min(24, (bb.top + edge - y) / 2);
+    else if(y > bb.bottom - edge) d =  Math.min(24, (y - (bb.bottom - edge)) / 2);
+    if(!d) return;
+    if(bb.el) bb.el.scrollTop += d; else window.scrollBy(0, d);
+  }
+
+  /* Place la ligne deplacee d'apres la position du pointeur. On compare aux
+     milieux plutot que de chercher la ligne survolee : il y a des espaces entre
+     les lignes, et un geste rapide peut n'etre echantillonne dans aucune. */
+  function reorder(y){
+    var others = rowsOf(drag.box).filter(function(r){ return r !== drag.row; });
+    var before = null;
+    for(var i = 0; i < others.length; i++){
+      var rb = others[i].getBoundingClientRect();
+      if(y < rb.top + rb.height / 2){ before = others[i]; break; }
+    }
+    if(before){
+      if(drag.row.nextSibling !== before){ drag.box.insertBefore(drag.row, before); drag.moved = true; repaintTags(drag.box); }
+    } else if(drag.box.lastElementChild !== drag.row){
+      drag.box.appendChild(drag.row); drag.moved = true; repaintTags(drag.box);
+    }
+  }
+
+  document.addEventListener('pointerdown', function(ev){
+    var handle = ev.target.closest && ev.target.closest('[data-drag]');
+    if(!handle) return;
+    var row = handle.closest('.plrow'); if(!row) return;
+    var box = row.parentNode; if(!box) return;
+    ev.preventDefault();
+    try { handle.setPointerCapture(ev.pointerId); } catch(e){}
+    var r0 = row.getBoundingClientRect();
+    drag = { row:row, box:box, handle:handle, pid:ev.pointerId, moved:false,
+             y:r0.top + r0.height / 2, scroller:scrollerOf(row), timer:0 };
+    row.classList.add('dragging');
+    // Doigt immobile contre un bord : aucun pointermove n'arrive, donc on
+    // entretient le defilement et le reclassement nous-memes.
+    drag.timer = setInterval(function(){
+      if(!drag) return;
+      var bb = bounds();
+      if(drag.y < bb.top + 64 || drag.y > bb.bottom - 64){ autoScroll(drag.y); reorder(drag.y); }
+    }, 60);
+    buzz(8);
+  });
+
+  document.addEventListener('pointermove', function(ev){
+    if(!drag || ev.pointerId !== drag.pid) return;
+    ev.preventDefault();
+    drag.y = ev.clientY;
+    reorder(drag.y);
+    autoScroll(drag.y);
+  });
+
+  function finish(ev){
+    if(!drag || (ev && ev.pointerId !== drag.pid)) return;
+    var d = drag; drag = null;
+    if(d.timer) clearInterval(d.timer);
+    d.row.classList.remove('dragging');
+    try { d.handle.releasePointerCapture(d.pid); } catch(e){}
+    if(!d.moved) return;                       // simple appui sur la poignee
+
+    var ids = rowsOf(d.box).map(function(r){
+      var hd = r.querySelector('[data-drag]');
+      return hd ? Number(hd.dataset.drag) : null;
+    }).filter(function(x){ return x != null; });
+
+    var byId = {};
+    S.cfg.players.forEach(function(p){ byId[p.id] = p; });
+    var next = ids.map(function(i){ return byId[i]; }).filter(Boolean);
+
+    // On n'ecrit le modele que si l'ordre affiche couvre exactement la feuille.
+    if(next.length === S.cfg.players.length){
+      var changed = next.some(function(p, i){ return p.id !== S.cfg.players[i].id; });
+      if(changed){
+        S.cfg.players = next;
+        var st6 = startingOrder();
+        if(S.cfg.startServerId && st6.indexOf(S.cfg.startServerId) < 0) S.cfg.startServerId = null;
+        save();
+        buzz(12);
+      }
+    }
+    render();                                   // retablit tags, etats et ordre officiels
+  }
+  document.addEventListener('pointerup', finish);
+  document.addEventListener('pointercancel', finish);
+})();
 
 /* select de poste : deux liberos au maximum, et on recadre le serveur de depart */
 document.addEventListener('change', function(ev){

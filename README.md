@@ -168,6 +168,10 @@ après coup.
 - Sets à 25 points avec 2 d'écart, set décisif à 15
 - Temps morts limités par set et par équipe, début et fin horodatés
 
+L'ordre de rotation se règle en glissant les joueurs par leur poignée, dans
+l'écran de configuration. Les six premiers hors libéro forment la compo de
+départ, et les positions P1 à P6 se renumérotent pendant le geste.
+
 Les postes (passeur, pointu, R4, central, libéro) sont des **étiquettes** : ils
 n'imposent aucune contrainte de composition ni de remplacement, parce qu'un
 pointu peut très bien jouer en R4 sur un set entier. Seuls « C » et « L »

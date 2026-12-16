@@ -221,12 +221,32 @@ class MainActivity : ComponentActivity() {
                 override fun shouldOverrideUrlLoading(
                     view: WebView, request: WebResourceRequest
                 ): Boolean {
-                    // Tout est local en HTTPS sur /assets/ : toute autre navigation est bloquee.
+                    // Tout est local en HTTPS sur /assets/.
                     val u = request.url
-                    val allowed = u.scheme == "https" &&
+                    val local = u.scheme == "https" &&
                         u.host == "appassets.androidplatform.net" &&
                         u.path?.startsWith("/assets/") == true
-                    return !allowed
+                    if (local) return false
+
+                    // Un lien externe part dans le navigateur, jamais ici. Deux
+                    // garde-fous : https uniquement, ce qui ecarte file://,
+                    // intent:// et javascript:, et hasGesture(), qui exige un
+                    // appui reel de l'utilisateur plutot qu'une redirection.
+                    if (u.scheme == "https" && request.hasGesture()) {
+                        try {
+                            startActivity(
+                                Intent(Intent.ACTION_VIEW, u)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        } catch (_: Exception) {
+                            Toast.makeText(
+                                this@MainActivity,
+                                "Aucune application pour ouvrir ce lien",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                    return true   // dans tous les cas, la WebView ne navigue pas
                 }
 
                 override fun onPageFinished(view: WebView, url: String) {

@@ -209,6 +209,7 @@ h2.vt{margin:0;padding:14px 14px 10px;font-size:20px}
 .plrow select.role.r4{color:var(--fg)} .plrow select.role.c{color:var(--warn)} .plrow select.role.l{color:var(--accent)}
 .legend{font-size:11px;color:var(--dim2);line-height:1.6;margin:9px 0 0}
 .foot{text-align:center;font-size:11px;color:var(--dim2);margin:18px 0 6px;letter-spacing:.02em}
+.foot a{color:var(--dim);text-decoration:underline;text-underline-offset:2px}
 .legend b{color:var(--dim)}
 .plrow .mv{width:32px;height:40px;flex:none;background:var(--panel2);border:1px solid var(--line);border-radius:9px;font-size:14px;color:var(--dim)}
 .plist{position:relative}
@@ -1630,6 +1631,8 @@ function viewConfig(d){
   h += '<div style="height:12px"></div>';
   h += '<button class="ghost danger" data-a="reset">Effacer les points de ce match</button>';
   h += '<p class="foot">'+esc(footText())+'</p>';
+  // Google exige le lien dans l'application, en plus de la fiche Play Store.
+  h += '<p class="foot" style="margin:3px 0 6px"><a href="https://blackyfox.github.io/Volley-scorer/privacy.html">Politique de confidentialite</a></p>';
   h += '</div>';
   return '<div class="view">'+h+'</div>';
 }
